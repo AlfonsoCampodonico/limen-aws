@@ -1,0 +1,65 @@
+# limen-aws
+
+The AWS SDK for [Limen](https://limen-lang.org).
+
+```
+use aws
+use aws/s3
+
+fn main(root: Root) -> Result[(), dyn Error] {
+    let c = aws.from_env(root.net, root.fs, root.env, root.clock, root.rand)?
+    s3.put_object(c, "my-files", "a.txt", "Hello".to_bytes(), content_type: Some("text/plain"))?
+    match s3.get_object(c, "my-files", "b.txt") {
+        Ok(o) => root.stdout.print("{o.body.len()} bytes"),
+        Err(aws.Refused(r)) if r.code == "NoSuchKey" => root.stdout.print("not there"),
+        Err(e) => { return Err(e) },
+    }
+    Ok(())
+}
+```
+
+```
+[dependencies]
+aws = { git = "https://github.com/AlfonsoCampodonico/limen-aws.git", commit = "...", caps = ["net", "fs", "env", "clock", "rand"] }
+
+[grants]
+net = ["my-files.s3.eu-west-1.amazonaws.com:443", "sts.eu-west-1.amazonaws.com:443"]
+env = ["AWS_REGION", "AWS_ROLE_ARN", "AWS_WEB_IDENTITY_TOKEN_FILE"]
+fs = "/var/run/secrets/eks.amazonaws.com/serviceaccount:ro"
+```
+
+A program reaches only the hosts it is granted, whatever the role would let it do.
+
+It needs a Limen with modules of packages (`use aws/s3`), which is newer than 0.9.18.
+
+## Services
+
+`aws/s3`, `aws/sqs`, `aws/ses` (version 2), `aws/dynamodb`, `aws/secretsmanager` and `aws/sts`. A program has only those it uses.
+
+A function has the name of the operation, with what is required first and the rest by name. A value AWS calls sensitive is a `secret.Secret`, which does not print. A structure has a function that makes it, so that you give only what you need: `s3.tag("team", "web")`. `gen.lmn` writes these modules from the definitions that AWS publishes, comments included; for one more service, put its model in `models` and add a line to `gen.sh`.
+
+Left out: operations that stream events (S3's SelectObjectContent), and those whose host begins with something of the account. Each module says at its top what it lacks. A body is in memory, whole: large files go up in parts (`s3.upload_part`), or straight from the browser with `s3.put_object_link`.
+
+## Where the keys come from
+
+`aws.from_env` takes the first of these that is there:
+
+| Variables | What it is |
+| --- | --- |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` | keys |
+| `AWS_ROLE_ARN`, `AWS_WEB_IDENTITY_TOKEN_FILE` | a role of a service account on EKS (IRSA) |
+| `AWS_CONTAINER_CREDENTIALS_FULL_URI`, `AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE` | Pod Identity on EKS, and ECS |
+
+EKS sets the last two rows by itself. `fs` is the directory of the token: `/var/run/secrets/eks.amazonaws.com/serviceaccount` for IRSA, and `/var/run/secrets/pods.eks.amazonaws.com/serviceaccount` for Pod Identity, whose agent is at `169.254.170.23:80`. Keys that end are asked for again five minutes before they do.
+
+The region is `AWS_REGION`, and `AWS_ENDPOINT_URL` is another server, such as MinIO. `aws.client(net, clock, rand, region, aws.keys(id, secret))` takes all of it by hand.
+
+The metadata service of EC2 and the files in `~/.aws` are not read.
+
+## Errors
+
+A function gives an `aws.Failure`: `aws.Refused` when the service answered, with its `code` and `request_id`, or an `IoError`. A request is tried up to three times when the service is busy or cannot be reached (`tries` and `lasts` of the client).
+
+## Tests
+
+`limen test aws.lmn` holds the signatures to those of Amazon's own library. `servers.lmn` runs the services against MinIO and moto; the top of it says how.
