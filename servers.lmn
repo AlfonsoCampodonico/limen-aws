@@ -1,0 +1,185 @@
+// The services against servers on this machine: MinIO at S3_AT for S3, and
+// moto (`pip install moto[server]`) at MOTO_AT for the others.
+//
+//     limen test servers.lmn --grant net=127.0.0.1 --grant env=S3_AT --grant env=MOTO_AT
+use aws
+use dynamodb
+use s3
+use secret
+use secretsmanager
+use ses
+use sqs
+use sts
+
+fn at(net: Net, env: Env, clock: Clock, rand: Rand, name: Str) -> aws.Client {
+    aws.client(net, clock, rand, "us-east-1", aws.keys("rootkey", "rootsecret1"), at: env.get(name) ?? "") ?? panic("no client")
+}
+
+fn code[T](r: Result[T, aws.Failure]) -> Str {
+    match r {
+        Ok(_) => "",
+        Err(aws.Refused(e)) => "{e.status} {e.code}",
+        Err(e) => e.message(),
+    }
+}
+
+fn good[T](self: Result[T, aws.Failure]) -> T {
+    match self {
+        Ok(v) => v,
+        Err(e) => panic(e.message()),
+    }
+}
+
+test "s3" (net: Net, env: Env, clock: Clock, rand: Rand) {
+    let c = at(net, env, clock, rand, "S3_AT")
+    let b = "test-{clock.now_ms().value()}"
+    s3.create_bucket(c, b).good()
+    let body = bytes([0, 255, 13, 10])
+    // a name with what a path must escape
+    let key = "a b/ü+&=?#%.txt"
+    let put = s3.put_object(c, b, key, body, content_type: Some("text/plain"), metadata: [("who", "ada"), ("much", "a  b")], tagging: Some("x=1&y=2")).good()
+    let got = s3.get_object(c, b, key).good()
+    assert_eq((got.body, got.content_type, got.etag, got.metadata.get("who"), got.content_length), (body, Some("text/plain"), put.etag, Some("ada"), Some(4)))
+    let now = clock.now_ms()
+    assert(got.last_modified.map(|t| (now - t).value() < 60_000) ?? false)
+    assert_eq(s3.get_object(c, b, key, range: Some("bytes=1-2")).good().body, bytes([255, 13]))
+    let head = s3.head_object(c, b, key).good()
+    assert_eq((head.content_length, head.last_modified), (Some(4), got.last_modified))
+    assert_eq(s3.get_object_tagging(c, b, key).good().tag_set.map(|t| (t.key, t.value)), [("x", "1"), ("y", "2")])
+
+    // refusals
+    assert_eq(code(s3.get_object(c, b, "none")), "404 NoSuchKey")
+    assert_eq(code(s3.head_object(c, b, "none")), "404 NotFound")
+    assert_eq(code(s3.get_object(c, "no-such-bucket", "x")), "404 NoSuchBucket")
+    assert_eq(code(s3.put_object(c, b, key, body, if_none_match: Some("*"))), "412 PreconditionFailed")
+    assert_eq(code(s3.get_object({ c with keys: aws.keys("rootkey", "wrong") }, b, key)), "403 SignatureDoesNotMatch")
+
+    // pages, with XML both ways
+    for i in ["0", "1", "2", "3", "<&>\"'é"] {
+        s3.put_object(c, b, "many/{i}", bytes([])).good();
+    }
+    let mut seen: List[Str] = []
+    let mut next: Option[Str] = None
+    while true {
+        let page = s3.list_objects_v2(c, b, prefix: Some("many/"), max_keys: Some(2), continuation_token: next).good()
+        seen = seen + page.contents.map(|o| o.key ?? "")
+        next = page.next_continuation_token
+        if next.is_none() {
+            break
+        }
+    }
+    assert_eq(seen, ["many/0", "many/1", "many/2", "many/3", "many/<&>\"'é"])
+    assert_eq(s3.list_objects_v2(c, b, delimiter: Some("/")).good().common_prefixes.map(|p| p.prefix), [Some("a b/"), Some("many/")])
+    let gone = s3.delete_objects(c, b, s3.delete(seen.map(|k| s3.object_identifier(k)))).good()
+    assert_eq((gone.deleted.len(), gone.errors.len()), (5, 0))
+    s3.put_bucket_tagging(c, b, s3.Tagging { tag_set: [s3.Tag { key: "k", value: "v w" }] }).good()
+    assert_eq(s3.get_bucket_tagging(c, b).good().tag_set.map(|t| (t.key, t.value)), [("k", "v w")])
+    s3.put_bucket_lifecycle_configuration(c, b, lifecycle_configuration: Some(s3.BucketLifecycleConfiguration { rules: [s3.lifecycle_rule("Enabled", id: Some("old"), filter: Some(s3.lifecycle_rule_filter(prefix: Some("tmp/"))), expiration: Some(s3.lifecycle_expiration(days: Some(3))))] })).good()
+    let rule = s3.get_bucket_lifecycle_configuration(c, b).good().rules[0]
+    assert_eq((rule.id, rule.status, rule.expiration.flat_map(|e| e.days)), (Some("old"), "Enabled", Some(3)))
+
+    // a copy, and a large file in parts
+    s3.copy_object(c, b, "{b}/{aws.parts(key)}", "copy").good()
+    assert_eq(s3.get_object(c, b, "copy").good().body, body)
+    let mut big = "0123456789abcdef"
+    for _ in 0..<19 {
+        big = big + big
+    }
+    let id = s3.create_multipart_upload(c, b, "big").good().upload_id ?? panic("no id")
+    let mut parts: List[s3.CompletedPart] = []
+    for n in 1..<3 {
+        parts.push(s3.completed_part(part_number: Some(n), etag: s3.upload_part(c, b, "big", n, id, big.to_bytes()).good().etag))
+    }
+    s3.complete_multipart_upload(c, b, "big", id, multipart_upload: Some(s3.CompletedMultipartUpload { parts })).good()
+    assert(s3.get_object(c, b, "big").good().body.len() == 2 * big.len())
+
+    for k in [key, "copy", "big"] {
+        s3.delete_object(c, b, k).good();
+    }
+    s3.delete_bucket(c, b).good()
+    assert(!s3.list_buckets(c).good().buckets.any(|x| x.name == Some(b)));
+}
+
+test "sqs" (net: Net, env: Env, clock: Clock, rand: Rand) {
+    let c = at(net, env, clock, rand, "MOTO_AT")
+    let q = sqs.create_queue(c, "jobs-{clock.now_ms().value()}", attributes: [("VisibilityTimeout", "20")]).good().queue_url ?? panic("no queue")
+    sqs.send_message(c, q, "one <é>", message_attributes: [("n", sqs.message_attribute_value("Number", string_value: Some("7"))), ("raw", sqs.message_attribute_value("Binary", binary_value: Some(bytes([0, 255]))))]).good()
+    let sent = sqs.send_message_batch(c, q, [sqs.send_message_batch_request_entry("a", "two"), sqs.send_message_batch_request_entry("b", "three")]).good()
+    assert_eq((sent.successful.map(|x| x.id), sent.failed.len()), (["a", "b"], 0))
+    let got = sqs.receive_message(c, q, max_number_of_messages: Some(10), message_attribute_names: ["All"], wait_time_seconds: Some(1)).good().messages
+    assert_eq(got.map(|m| m.body ?? "").sort(), ["one <é>", "three", "two"])
+    let one = got.find(|m| m.body == Some("one <é>")) ?? panic("no")
+    assert_eq((one.message_attributes.get("n").flat_map(|a| a.string_value), one.message_attributes.get("raw").flat_map(|a| a.binary_value)), (Some("7"), Some(bytes([0, 255]))))
+    for m in got {
+        sqs.delete_message(c, q, m.receipt_handle ?? "").good();
+    }
+    assert_eq(sqs.get_queue_attributes(c, q, attribute_names: ["All"]).good().attributes.get("VisibilityTimeout"), Some("20"))
+    sqs.delete_queue(c, q).good()
+    assert(code(sqs.send_message(c, q, "x")).starts_with("400 "))
+}
+
+test "dynamodb" (net: Net, env: Env, clock: Clock, rand: Rand) {
+    let c = at(net, env, clock, rand, "MOTO_AT")
+    let t = "things-{clock.now_ms().value()}"
+    dynamodb.create_table(c, t, attribute_definitions: [dynamodb.AttributeDefinition { attribute_name: "id", attribute_type: "S" }], key_schema: [dynamodb.KeySchemaElement { attribute_name: "id", key_type: "HASH" }], billing_mode: Some("PAY_PER_REQUEST")).good()
+    let item = [
+        ("id", dynamodb.S("a")),
+        ("n", dynamodb.N("1.5")),
+        ("b", dynamodb.B(bytes([0, 255]))),
+        ("yes", dynamodb.BOOL(true)),
+        ("none", dynamodb.NULL(true)),
+        ("set", dynamodb.SS(["x", "y"])),
+        ("deep", dynamodb.M(map([("list", dynamodb.L([dynamodb.S("z"), dynamodb.L([])]))]))),
+    ]
+    dynamodb.put_item(c, t, item).good()
+    assert_eq(dynamodb.get_item(c, t, [("id", dynamodb.S("a"))]).good().item.entries().sort_by(|e| e.0), item.sort_by(|e| e.0))
+    assert(dynamodb.get_item(c, t, [("id", dynamodb.S("b"))]).good().item.is_empty())
+    assert_eq(code(dynamodb.put_item(c, t, item, condition_expression: Some("attribute_not_exists(id)"))), "400 ConditionalCheckFailedException")
+    let up = dynamodb.update_item(c, t, [("id", dynamodb.S("a"))], update_expression: Some("ADD #n :one"), expression_attribute_names: [("#n", "n")], expression_attribute_values: [(":one", dynamodb.N("1"))], return_values: Some("UPDATED_NEW")).good()
+    assert_eq(up.attributes.get("n"), Some(dynamodb.N("2.5")))
+    let found = dynamodb.query(c, t, key_condition_expression: Some("id = :id"), expression_attribute_values: [(":id", dynamodb.S("a"))]).good()
+    assert_eq((found.count, found.items.len()), (Some(1), 1))
+    assert(dynamodb.describe_table(c, t).good().table.flat_map(|x| x.creation_date_time).map(|x| (clock.now_ms() - x).value().abs() < 60_000) ?? false)
+    dynamodb.delete_table(c, t).good()
+    assert_eq(code(dynamodb.get_item(c, t, [("id", dynamodb.S("a"))])), "400 ResourceNotFoundException")
+}
+
+test "secrets manager" (net: Net, env: Env, clock: Clock, rand: Rand) {
+    let c = at(net, env, clock, rand, "MOTO_AT")
+    let name = "app/db-{clock.now_ms().value()}"
+    secretsmanager.create_secret(c, name, secret_string: Some(secret.hide("hunter2")), tags: [secretsmanager.tag(key: Some("env"), value: Some("test"))]).good()
+    let got = secretsmanager.get_secret_value(c, name).good()
+    assert_eq(got.secret_string.map(|s| s.reveal()), Some("hunter2"))
+    // it does not get into a log
+    assert(!"{got}".contains("hunter2"))
+    secretsmanager.delete_secret(c, name, force_delete_without_recovery: Some(true)).good()
+    assert_eq(code(secretsmanager.get_secret_value(c, name)), "400 ResourceNotFoundException")
+}
+
+test "ses" (net: Net, env: Env, clock: Clock, rand: Rand) {
+    let c = at(net, env, clock, rand, "MOTO_AT")
+    ses.create_email_identity(c, "from@example.com").good()
+    let text = |s: Str| ses.Content { data: s, charset: Some("UTF-8") }
+    let sent = ses.send_email(c, ses.email_content(simple: Some(ses.message(text("Hello"), ses.body(text: Some(text("Hi é")))))), from_email_address: Some("from@example.com"), destination: Some(ses.destination(to_addresses: ["to@example.com"]))).good()
+    assert(sent.message_id.is_some())
+    let list = "l-{clock.now_ms().value()}"
+    ses.create_contact_list(c, list).good()
+    ses.create_contact(c, list, "a+b@example.com").good()
+    // a part of the path that must be escaped
+    assert_eq(ses.get_contact(c, list, "a+b@example.com").good().email_address, Some("a+b@example.com"))
+    assert_eq(code(ses.get_contact(c, list, "none@example.com")), "404 NotFoundException")
+}
+
+test "sts, and a role from the token of a cluster" (net: Net, env: Env, clock: Clock, rand: Rand) {
+    let c = at(net, env, clock, rand, "MOTO_AT")
+    assert_eq(sts.get_caller_identity(c).good().account, Some("123456789012"))
+    let role = "arn:aws:iam::123456789012:role/app"
+    let r = sts.assume_role(c, role, "me", duration_seconds: Some(900), tags: [sts.Tag { key: "a", value: "b c" }]).good()
+    let k = r.credentials ?? panic("no keys")
+    assert((k.expiration - clock.now_ms()).value() > 600_000)
+    assert(!"{k}".contains(k.secret_access_key.reveal()))
+    let source = aws.web_identity(net, clock, "us-east-1", role, "me", || Ok("header.payload.sign"), at: c.at)
+    let mine = source() ?? panic("no keys")
+    assert(mine.token.is_some() && mine.ends.is_some())
+    assert(sts.get_caller_identity({ c with keys: source }).good().arn.is_some());
+}

@@ -1,0 +1,470 @@
+// STS of AWS, version 2011-06-15. Written by gen.lmn from the definition
+// that AWS publishes (https://github.com/aws/api-models-aws, Apache License
+// 2.0): change that and not this file.
+use aws
+use secret
+use xml
+
+// Returns a set of temporary security credentials that you can use to access
+// Amazon Web Services resources.
+// Refused with ExpiredTokenException, MalformedPolicyDocument,
+//   PackedPolicyTooLarge, RegionDisabledException.
+pub fn assume_role(c: aws.Client, role_arn: Str, role_session_name: Str, policy_arns: List[PolicyDescriptorType] = [], policy: Option[Str] = None, duration_seconds: Option[Int] = None, tags: List[Tag] = [], transitive_tag_keys: List[Str] = [], external_id: Option[Str] = None, serial_number: Option[Str] = None, token_code: Option[Str] = None, source_identity: Option[Str] = None, provided_contexts: List[ProvidedContext] = [], minimum_session_token_size: Option[Int] = None) -> Result[AssumeRoleResponse, aws.Failure] {
+    let r = c.send(call_assume_role(role_arn, role_session_name, policy_arns, policy, duration_seconds, tags, transitive_tag_keys, external_id, serial_number, token_code, source_identity, provided_contexts, minimum_session_token_size))?
+    let v = (aws.read_xml(r, "sts AssumeRole")?).child("AssumeRoleResult") ?? xml.nothing()
+    Ok(AssumeRoleResponse {
+        credentials: v.child("Credentials").map(|x| r_credentials(x)),
+        assumed_role_user: v.child("AssumedRoleUser").map(|x| r_assumed_role_user(x)),
+        packed_policy_size: v.child("PackedPolicySize").map(|x| x.text.parse_int() ?? 0),
+        source_identity: v.child("SourceIdentity").map(|x| x.text),
+        session_token_utilization: v.child("SessionTokenUtilization").map(|x| x.text.parse_int() ?? 0),
+        session_token_size: v.child("SessionTokenSize").map(|x| x.text.parse_int() ?? 0),
+    })
+}
+
+fn call_assume_role(role_arn: Str, role_session_name: Str, policy_arns: List[PolicyDescriptorType], policy: Option[Str], duration_seconds: Option[Int], tags: List[Tag], transitive_tag_keys: List[Str], external_id: Option[Str], serial_number: Option[Str], token_code: Option[Str], source_identity: Option[Str], provided_contexts: List[ProvidedContext], minimum_session_token_size: Option[Int]) -> aws.Call {
+    let mut o = [("Action", "AssumeRole"), ("Version", "2011-06-15")]
+    o.push(("RoleArn", role_arn))
+    o.push(("RoleSessionName", role_session_name))
+    for (i, x) in policy_arns.with_index() { o = o + w_policy_descriptor_type(x, "PolicyArns" + ".member.{i + 1}" + ".") }
+    if let Some(x) = policy { o.push(("Policy", x)) }
+    if let Some(x) = duration_seconds { o.push(("DurationSeconds", "{x}")) }
+    for (i, x) in tags.with_index() { o = o + w_tag(x, "Tags" + ".member.{i + 1}" + ".") }
+    for (i, x) in transitive_tag_keys.with_index() { o.push(("TransitiveTagKeys" + ".member.{i + 1}", x)) }
+    if let Some(x) = external_id { o.push(("ExternalId", x)) }
+    if let Some(x) = serial_number { o.push(("SerialNumber", x)) }
+    if let Some(x) = token_code { o.push(("TokenCode", x)) }
+    if let Some(x) = source_identity { o.push(("SourceIdentity", x)) }
+    for (i, x) in provided_contexts.with_index() { o = o + w_provided_context(x, "ProvidedContexts" + ".member.{i + 1}" + ".") }
+    if let Some(x) = minimum_session_token_size { o.push(("MinimumSessionTokenSize", "{x}")) }
+    { aws.call("sts", "sts", "AssumeRole", "POST", "/") with headers: [("content-type", "application/x-www-form-urlencoded")], body: aws.form(o) }
+}
+
+// Returns a set of temporary security credentials for users who have been
+// authenticated via a SAML authentication response.
+// Refused with ExpiredTokenException, IDPRejectedClaim, InvalidIdentityToken,
+//   MalformedPolicyDocument, PackedPolicyTooLarge, RegionDisabledException.
+pub fn assume_role_with_saml(c: aws.Client, role_arn: Str, principal_arn: Str, saml_assertion: secret.Secret[Str], policy_arns: List[PolicyDescriptorType] = [], policy: Option[Str] = None, duration_seconds: Option[Int] = None, minimum_session_token_size: Option[Int] = None) -> Result[AssumeRoleWithSAMLResponse, aws.Failure] {
+    let r = c.send(call_assume_role_with_saml(role_arn, principal_arn, saml_assertion, policy_arns, policy, duration_seconds, minimum_session_token_size))?
+    let v = (aws.read_xml(r, "sts AssumeRoleWithSAML")?).child("AssumeRoleWithSAMLResult") ?? xml.nothing()
+    Ok(AssumeRoleWithSAMLResponse {
+        credentials: v.child("Credentials").map(|x| r_credentials(x)),
+        assumed_role_user: v.child("AssumedRoleUser").map(|x| r_assumed_role_user(x)),
+        packed_policy_size: v.child("PackedPolicySize").map(|x| x.text.parse_int() ?? 0),
+        subject: v.child("Subject").map(|x| x.text),
+        subject_type: v.child("SubjectType").map(|x| x.text),
+        issuer: v.child("Issuer").map(|x| x.text),
+        audience: v.child("Audience").map(|x| x.text),
+        name_qualifier: v.child("NameQualifier").map(|x| x.text),
+        source_identity: v.child("SourceIdentity").map(|x| x.text),
+        session_token_utilization: v.child("SessionTokenUtilization").map(|x| x.text.parse_int() ?? 0),
+        session_token_size: v.child("SessionTokenSize").map(|x| x.text.parse_int() ?? 0),
+    })
+}
+
+fn call_assume_role_with_saml(role_arn: Str, principal_arn: Str, saml_assertion: secret.Secret[Str], policy_arns: List[PolicyDescriptorType], policy: Option[Str], duration_seconds: Option[Int], minimum_session_token_size: Option[Int]) -> aws.Call {
+    let mut o = [("Action", "AssumeRoleWithSAML"), ("Version", "2011-06-15")]
+    o.push(("RoleArn", role_arn))
+    o.push(("PrincipalArn", principal_arn))
+    o.push(("SAMLAssertion", saml_assertion.reveal()))
+    for (i, x) in policy_arns.with_index() { o = o + w_policy_descriptor_type(x, "PolicyArns" + ".member.{i + 1}" + ".") }
+    if let Some(x) = policy { o.push(("Policy", x)) }
+    if let Some(x) = duration_seconds { o.push(("DurationSeconds", "{x}")) }
+    if let Some(x) = minimum_session_token_size { o.push(("MinimumSessionTokenSize", "{x}")) }
+    { aws.call("sts", "sts", "AssumeRoleWithSAML", "POST", "/") with headers: [("content-type", "application/x-www-form-urlencoded")], body: aws.form(o) }
+}
+
+// Returns a set of temporary security credentials for users who have been
+// authenticated in a mobile or web application with a web identity provider.
+// Refused with ExpiredTokenException, IDPCommunicationError,
+//   IDPRejectedClaim, InvalidIdentityToken, MalformedPolicyDocument,
+//   PackedPolicyTooLarge, RegionDisabledException.
+pub fn assume_role_with_web_identity(c: aws.Client, role_arn: Str, role_session_name: Str, web_identity_token: secret.Secret[Str], provider_id: Option[Str] = None, policy_arns: List[PolicyDescriptorType] = [], policy: Option[Str] = None, duration_seconds: Option[Int] = None, minimum_session_token_size: Option[Int] = None) -> Result[AssumeRoleWithWebIdentityResponse, aws.Failure] {
+    let r = c.send(call_assume_role_with_web_identity(role_arn, role_session_name, web_identity_token, provider_id, policy_arns, policy, duration_seconds, minimum_session_token_size))?
+    let v = (aws.read_xml(r, "sts AssumeRoleWithWebIdentity")?).child("AssumeRoleWithWebIdentityResult") ?? xml.nothing()
+    Ok(AssumeRoleWithWebIdentityResponse {
+        credentials: v.child("Credentials").map(|x| r_credentials(x)),
+        subject_from_web_identity_token: v.child("SubjectFromWebIdentityToken").map(|x| x.text),
+        assumed_role_user: v.child("AssumedRoleUser").map(|x| r_assumed_role_user(x)),
+        packed_policy_size: v.child("PackedPolicySize").map(|x| x.text.parse_int() ?? 0),
+        provider: v.child("Provider").map(|x| x.text),
+        audience: v.child("Audience").map(|x| x.text),
+        source_identity: v.child("SourceIdentity").map(|x| x.text),
+        session_token_utilization: v.child("SessionTokenUtilization").map(|x| x.text.parse_int() ?? 0),
+        session_token_size: v.child("SessionTokenSize").map(|x| x.text.parse_int() ?? 0),
+    })
+}
+
+fn call_assume_role_with_web_identity(role_arn: Str, role_session_name: Str, web_identity_token: secret.Secret[Str], provider_id: Option[Str], policy_arns: List[PolicyDescriptorType], policy: Option[Str], duration_seconds: Option[Int], minimum_session_token_size: Option[Int]) -> aws.Call {
+    let mut o = [("Action", "AssumeRoleWithWebIdentity"), ("Version", "2011-06-15")]
+    o.push(("RoleArn", role_arn))
+    o.push(("RoleSessionName", role_session_name))
+    o.push(("WebIdentityToken", web_identity_token.reveal()))
+    if let Some(x) = provider_id { o.push(("ProviderId", x)) }
+    for (i, x) in policy_arns.with_index() { o = o + w_policy_descriptor_type(x, "PolicyArns" + ".member.{i + 1}" + ".") }
+    if let Some(x) = policy { o.push(("Policy", x)) }
+    if let Some(x) = duration_seconds { o.push(("DurationSeconds", "{x}")) }
+    if let Some(x) = minimum_session_token_size { o.push(("MinimumSessionTokenSize", "{x}")) }
+    { aws.call("sts", "sts", "AssumeRoleWithWebIdentity", "POST", "/") with headers: [("content-type", "application/x-www-form-urlencoded")], body: aws.form(o) }
+}
+
+// Returns a set of short term credentials you can use to perform privileged
+// tasks on a member account in your organization.
+// Refused with ExpiredTokenException, RegionDisabledException.
+pub fn assume_root(c: aws.Client, target_principal: Str, task_policy_arn: PolicyDescriptorType, duration_seconds: Option[Int] = None, minimum_session_token_size: Option[Int] = None) -> Result[AssumeRootResponse, aws.Failure] {
+    let r = c.send(call_assume_root(target_principal, task_policy_arn, duration_seconds, minimum_session_token_size))?
+    let v = (aws.read_xml(r, "sts AssumeRoot")?).child("AssumeRootResult") ?? xml.nothing()
+    Ok(AssumeRootResponse {
+        credentials: v.child("Credentials").map(|x| r_credentials(x)),
+        source_identity: v.child("SourceIdentity").map(|x| x.text),
+        session_token_utilization: v.child("SessionTokenUtilization").map(|x| x.text.parse_int() ?? 0),
+        session_token_size: v.child("SessionTokenSize").map(|x| x.text.parse_int() ?? 0),
+    })
+}
+
+fn call_assume_root(target_principal: Str, task_policy_arn: PolicyDescriptorType, duration_seconds: Option[Int], minimum_session_token_size: Option[Int]) -> aws.Call {
+    let mut o = [("Action", "AssumeRoot"), ("Version", "2011-06-15")]
+    o.push(("TargetPrincipal", target_principal))
+    o = o + w_policy_descriptor_type(task_policy_arn, "TaskPolicyArn" + ".")
+    if let Some(x) = duration_seconds { o.push(("DurationSeconds", "{x}")) }
+    if let Some(x) = minimum_session_token_size { o.push(("MinimumSessionTokenSize", "{x}")) }
+    { aws.call("sts", "sts", "AssumeRoot", "POST", "/") with headers: [("content-type", "application/x-www-form-urlencoded")], body: aws.form(o) }
+}
+
+// Decodes additional information about the authorization status of a request
+// from an encoded message returned in response to an Amazon Web Services
+// request.
+// Refused with InvalidAuthorizationMessageException.
+pub fn decode_authorization_message(c: aws.Client, encoded_message: Str) -> Result[DecodeAuthorizationMessageResponse, aws.Failure] {
+    let r = c.send(call_decode_authorization_message(encoded_message))?
+    let v = (aws.read_xml(r, "sts DecodeAuthorizationMessage")?).child("DecodeAuthorizationMessageResult") ?? xml.nothing()
+    Ok(DecodeAuthorizationMessageResponse {
+        decoded_message: v.child("DecodedMessage").map(|x| x.text),
+    })
+}
+
+fn call_decode_authorization_message(encoded_message: Str) -> aws.Call {
+    let mut o = [("Action", "DecodeAuthorizationMessage"), ("Version", "2011-06-15")]
+    o.push(("EncodedMessage", encoded_message))
+    { aws.call("sts", "sts", "DecodeAuthorizationMessage", "POST", "/") with headers: [("content-type", "application/x-www-form-urlencoded")], body: aws.form(o) }
+}
+
+// Returns the account identifier for the specified access key ID.
+pub fn get_access_key_info(c: aws.Client, access_key_id: Str) -> Result[GetAccessKeyInfoResponse, aws.Failure] {
+    let r = c.send(call_get_access_key_info(access_key_id))?
+    let v = (aws.read_xml(r, "sts GetAccessKeyInfo")?).child("GetAccessKeyInfoResult") ?? xml.nothing()
+    Ok(GetAccessKeyInfoResponse {
+        account: v.child("Account").map(|x| x.text),
+    })
+}
+
+fn call_get_access_key_info(access_key_id: Str) -> aws.Call {
+    let mut o = [("Action", "GetAccessKeyInfo"), ("Version", "2011-06-15")]
+    o.push(("AccessKeyId", access_key_id))
+    { aws.call("sts", "sts", "GetAccessKeyInfo", "POST", "/") with headers: [("content-type", "application/x-www-form-urlencoded")], body: aws.form(o) }
+}
+
+// Returns details about the IAM user or role whose credentials are used to call
+// the operation.
+pub fn get_caller_identity(c: aws.Client) -> Result[GetCallerIdentityResponse, aws.Failure] {
+    let r = c.send(call_get_caller_identity())?
+    let v = (aws.read_xml(r, "sts GetCallerIdentity")?).child("GetCallerIdentityResult") ?? xml.nothing()
+    Ok(GetCallerIdentityResponse {
+        user_id: v.child("UserId").map(|x| x.text),
+        account: v.child("Account").map(|x| x.text),
+        arn: v.child("Arn").map(|x| x.text),
+    })
+}
+
+fn call_get_caller_identity() -> aws.Call {
+    let mut o = [("Action", "GetCallerIdentity"), ("Version", "2011-06-15")]
+    { aws.call("sts", "sts", "GetCallerIdentity", "POST", "/") with headers: [("content-type", "application/x-www-form-urlencoded")], body: aws.form(o) }
+}
+
+// Exchanges a trade-in token for temporary Amazon Web Services credentials with
+// the permissions associated with the assumed principal.
+// Refused with ExpiredTradeInTokenException, PackedPolicyTooLarge,
+//   RegionDisabledException.
+pub fn get_delegated_access_token(c: aws.Client, trade_in_token: secret.Secret[Str]) -> Result[GetDelegatedAccessTokenResponse, aws.Failure] {
+    let r = c.send(call_get_delegated_access_token(trade_in_token))?
+    let v = (aws.read_xml(r, "sts GetDelegatedAccessToken")?).child("GetDelegatedAccessTokenResult") ?? xml.nothing()
+    Ok(GetDelegatedAccessTokenResponse {
+        credentials: v.child("Credentials").map(|x| r_credentials(x)),
+        packed_policy_size: v.child("PackedPolicySize").map(|x| x.text.parse_int() ?? 0),
+        assumed_principal: v.child("AssumedPrincipal").map(|x| x.text),
+    })
+}
+
+fn call_get_delegated_access_token(trade_in_token: secret.Secret[Str]) -> aws.Call {
+    let mut o = [("Action", "GetDelegatedAccessToken"), ("Version", "2011-06-15")]
+    o.push(("TradeInToken", trade_in_token.reveal()))
+    { aws.call("sts", "sts", "GetDelegatedAccessToken", "POST", "/") with headers: [("content-type", "application/x-www-form-urlencoded")], body: aws.form(o) }
+}
+
+// Returns a set of temporary security credentials (consisting of an access key
+// ID, a secret access key, and a security token) for a user.
+// Refused with MalformedPolicyDocument, PackedPolicyTooLarge,
+//   RegionDisabledException.
+pub fn get_federation_token(c: aws.Client, name: Str, policy: Option[Str] = None, policy_arns: List[PolicyDescriptorType] = [], duration_seconds: Option[Int] = None, tags: List[Tag] = [], minimum_session_token_size: Option[Int] = None) -> Result[GetFederationTokenResponse, aws.Failure] {
+    let r = c.send(call_get_federation_token(name, policy, policy_arns, duration_seconds, tags, minimum_session_token_size))?
+    let v = (aws.read_xml(r, "sts GetFederationToken")?).child("GetFederationTokenResult") ?? xml.nothing()
+    Ok(GetFederationTokenResponse {
+        credentials: v.child("Credentials").map(|x| r_credentials(x)),
+        federated_user: v.child("FederatedUser").map(|x| r_federated_user(x)),
+        packed_policy_size: v.child("PackedPolicySize").map(|x| x.text.parse_int() ?? 0),
+        session_token_utilization: v.child("SessionTokenUtilization").map(|x| x.text.parse_int() ?? 0),
+        session_token_size: v.child("SessionTokenSize").map(|x| x.text.parse_int() ?? 0),
+    })
+}
+
+fn call_get_federation_token(name: Str, policy: Option[Str], policy_arns: List[PolicyDescriptorType], duration_seconds: Option[Int], tags: List[Tag], minimum_session_token_size: Option[Int]) -> aws.Call {
+    let mut o = [("Action", "GetFederationToken"), ("Version", "2011-06-15")]
+    o.push(("Name", name))
+    if let Some(x) = policy { o.push(("Policy", x)) }
+    for (i, x) in policy_arns.with_index() { o = o + w_policy_descriptor_type(x, "PolicyArns" + ".member.{i + 1}" + ".") }
+    if let Some(x) = duration_seconds { o.push(("DurationSeconds", "{x}")) }
+    for (i, x) in tags.with_index() { o = o + w_tag(x, "Tags" + ".member.{i + 1}" + ".") }
+    if let Some(x) = minimum_session_token_size { o.push(("MinimumSessionTokenSize", "{x}")) }
+    { aws.call("sts", "sts", "GetFederationToken", "POST", "/") with headers: [("content-type", "application/x-www-form-urlencoded")], body: aws.form(o) }
+}
+
+// Returns a set of temporary credentials for an Amazon Web Services account or
+// IAM user.
+// Refused with RegionDisabledException.
+pub fn get_session_token(c: aws.Client, duration_seconds: Option[Int] = None, serial_number: Option[Str] = None, token_code: Option[Str] = None, minimum_session_token_size: Option[Int] = None) -> Result[GetSessionTokenResponse, aws.Failure] {
+    let r = c.send(call_get_session_token(duration_seconds, serial_number, token_code, minimum_session_token_size))?
+    let v = (aws.read_xml(r, "sts GetSessionToken")?).child("GetSessionTokenResult") ?? xml.nothing()
+    Ok(GetSessionTokenResponse {
+        credentials: v.child("Credentials").map(|x| r_credentials(x)),
+        session_token_utilization: v.child("SessionTokenUtilization").map(|x| x.text.parse_int() ?? 0),
+        session_token_size: v.child("SessionTokenSize").map(|x| x.text.parse_int() ?? 0),
+    })
+}
+
+fn call_get_session_token(duration_seconds: Option[Int], serial_number: Option[Str], token_code: Option[Str], minimum_session_token_size: Option[Int]) -> aws.Call {
+    let mut o = [("Action", "GetSessionToken"), ("Version", "2011-06-15")]
+    if let Some(x) = duration_seconds { o.push(("DurationSeconds", "{x}")) }
+    if let Some(x) = serial_number { o.push(("SerialNumber", x)) }
+    if let Some(x) = token_code { o.push(("TokenCode", x)) }
+    if let Some(x) = minimum_session_token_size { o.push(("MinimumSessionTokenSize", "{x}")) }
+    { aws.call("sts", "sts", "GetSessionToken", "POST", "/") with headers: [("content-type", "application/x-www-form-urlencoded")], body: aws.form(o) }
+}
+
+// Returns a signed JSON Web Token (JWT) that represents the calling Amazon Web
+// Services identity.
+// Refused with JWTPayloadSizeExceededException,
+//   OutboundWebIdentityFederationDisabledException,
+//   SessionDurationEscalationException.
+pub fn get_web_identity_token(c: aws.Client, audience: List[Str], signing_algorithm: Str, duration_seconds: Option[Int] = None, tags: List[Tag] = []) -> Result[GetWebIdentityTokenResponse, aws.Failure] {
+    let r = c.send(call_get_web_identity_token(audience, signing_algorithm, duration_seconds, tags))?
+    let v = (aws.read_xml(r, "sts GetWebIdentityToken")?).child("GetWebIdentityTokenResult") ?? xml.nothing()
+    Ok(GetWebIdentityTokenResponse {
+        web_identity_token: v.child("WebIdentityToken").map(|x| secret.hide(x.text)),
+        expiration: v.child("Expiration").map(|x| aws.from_date(x.text)),
+    })
+}
+
+fn call_get_web_identity_token(audience: List[Str], signing_algorithm: Str, duration_seconds: Option[Int], tags: List[Tag]) -> aws.Call {
+    let mut o = [("Action", "GetWebIdentityToken"), ("Version", "2011-06-15")]
+    for (i, x) in audience.with_index() { o.push(("Audience" + ".member.{i + 1}", x)) }
+    o.push(("SigningAlgorithm", signing_algorithm))
+    if let Some(x) = duration_seconds { o.push(("DurationSeconds", "{x}")) }
+    for (i, x) in tags.with_index() { o = o + w_tag(x, "Tags" + ".member.{i + 1}" + ".") }
+    { aws.call("sts", "sts", "GetWebIdentityToken", "POST", "/") with headers: [("content-type", "application/x-www-form-urlencoded")], body: aws.form(o) }
+}
+
+// Contains the response to a successful AssumeRole request, including temporary
+// Amazon Web Services credentials that can be used to make Amazon Web Services
+// requests.
+pub struct AssumeRoleResponse {
+    pub credentials: Option[Credentials],
+    pub assumed_role_user: Option[AssumedRoleUser],
+    pub packed_policy_size: Option[Int],
+    pub source_identity: Option[Str],
+    pub session_token_utilization: Option[Int],
+    pub session_token_size: Option[Int],
+}
+
+// Contains the response to a successful AssumeRoleWithSAML request, including
+// temporary Amazon Web Services credentials that can be used to make Amazon Web
+// Services requests.
+pub struct AssumeRoleWithSAMLResponse {
+    pub credentials: Option[Credentials],
+    pub assumed_role_user: Option[AssumedRoleUser],
+    pub packed_policy_size: Option[Int],
+    pub subject: Option[Str],
+    pub subject_type: Option[Str],
+    pub issuer: Option[Str],
+    pub audience: Option[Str],
+    pub name_qualifier: Option[Str],
+    pub source_identity: Option[Str],
+    pub session_token_utilization: Option[Int],
+    pub session_token_size: Option[Int],
+}
+
+// Contains the response to a successful AssumeRoleWithWebIdentity request,
+// including temporary Amazon Web Services credentials that can be used to make
+// Amazon Web Services requests.
+pub struct AssumeRoleWithWebIdentityResponse {
+    pub credentials: Option[Credentials],
+    pub subject_from_web_identity_token: Option[Str],
+    pub assumed_role_user: Option[AssumedRoleUser],
+    pub packed_policy_size: Option[Int],
+    pub provider: Option[Str],
+    pub audience: Option[Str],
+    pub source_identity: Option[Str],
+    pub session_token_utilization: Option[Int],
+    pub session_token_size: Option[Int],
+}
+
+pub struct AssumeRootResponse {
+    pub credentials: Option[Credentials],
+    pub source_identity: Option[Str],
+    pub session_token_utilization: Option[Int],
+    pub session_token_size: Option[Int],
+}
+
+// The identifiers for the temporary security credentials that the operation
+// returns.
+pub struct AssumedRoleUser {
+    pub assumed_role_id: Str,
+    pub arn: Str,
+}
+
+// Amazon Web Services credentials for API authentication.
+pub struct Credentials {
+    pub access_key_id: Str,
+    pub secret_access_key: secret.Secret[Str],
+    pub session_token: Str,
+    pub expiration: Int[ms],
+}
+
+// A document that contains additional information about the authorization
+// status of a request from an encoded message that is returned in response to
+// an Amazon Web Services request.
+pub struct DecodeAuthorizationMessageResponse {
+    pub decoded_message: Option[Str],
+}
+
+// Identifiers for the federated user that is associated with the credentials.
+pub struct FederatedUser {
+    pub federated_user_id: Str,
+    pub arn: Str,
+}
+
+pub struct GetAccessKeyInfoResponse {
+    pub account: Option[Str],
+}
+
+// Contains the response to a successful GetCallerIdentity request, including
+// information about the entity making the request.
+pub struct GetCallerIdentityResponse {
+    pub user_id: Option[Str],
+    pub account: Option[Str],
+    pub arn: Option[Str],
+}
+
+pub struct GetDelegatedAccessTokenResponse {
+    pub credentials: Option[Credentials],
+    pub packed_policy_size: Option[Int],
+    pub assumed_principal: Option[Str],
+}
+
+// Contains the response to a successful GetFederationToken request, including
+// temporary Amazon Web Services credentials that can be used to make Amazon Web
+// Services requests.
+pub struct GetFederationTokenResponse {
+    pub credentials: Option[Credentials],
+    pub federated_user: Option[FederatedUser],
+    pub packed_policy_size: Option[Int],
+    pub session_token_utilization: Option[Int],
+    pub session_token_size: Option[Int],
+}
+
+// Contains the response to a successful GetSessionToken request, including
+// temporary Amazon Web Services credentials that can be used to make Amazon Web
+// Services requests.
+pub struct GetSessionTokenResponse {
+    pub credentials: Option[Credentials],
+    pub session_token_utilization: Option[Int],
+    pub session_token_size: Option[Int],
+}
+
+pub struct GetWebIdentityTokenResponse {
+    pub web_identity_token: Option[secret.Secret[Str]],
+    pub expiration: Option[Int[ms]],
+}
+
+// A reference to the IAM managed policy that is passed as a session policy for
+// a role session or a federated user session.
+pub struct PolicyDescriptorType {
+    pub arn: Option[Str],
+}
+
+pub fn policy_descriptor_type(arn: Option[Str] = None) -> PolicyDescriptorType {
+    PolicyDescriptorType { arn }
+}
+
+// Contains information about the provided context.
+pub struct ProvidedContext {
+    pub provider_arn: Option[Str],
+    pub context_assertion: Option[Str],
+}
+
+pub fn provided_context(provider_arn: Option[Str] = None, context_assertion: Option[Str] = None) -> ProvidedContext {
+    ProvidedContext { provider_arn, context_assertion }
+}
+
+// You can pass custom key-value pair attributes when you assume a role or
+// federate a user.
+pub struct Tag {
+    pub key: Str,
+    pub value: Str,
+}
+
+pub fn tag(key: Str, value: Str) -> Tag {
+    Tag { key, value }
+}
+
+fn w_policy_descriptor_type(v: PolicyDescriptorType, at: Str) -> List[(Str, Str)] {
+    let mut o: List[(Str, Str)] = []
+    if let Some(x) = v.arn { o.push((at + "arn", x)) }
+    o
+}
+
+fn w_provided_context(v: ProvidedContext, at: Str) -> List[(Str, Str)] {
+    let mut o: List[(Str, Str)] = []
+    if let Some(x) = v.provider_arn { o.push((at + "ProviderArn", x)) }
+    if let Some(x) = v.context_assertion { o.push((at + "ContextAssertion", x)) }
+    o
+}
+
+fn w_tag(v: Tag, at: Str) -> List[(Str, Str)] {
+    let mut o: List[(Str, Str)] = []
+    o.push((at + "Key", v.key))
+    o.push((at + "Value", v.value))
+    o
+}
+
+fn r_assumed_role_user(v: xml.Node) -> AssumedRoleUser {
+    AssumedRoleUser {
+        assumed_role_id: (v.child("AssumedRoleId") ?? xml.nothing()).text,
+        arn: (v.child("Arn") ?? xml.nothing()).text,
+    }
+}
+
+fn r_credentials(v: xml.Node) -> Credentials {
+    Credentials {
+        access_key_id: (v.child("AccessKeyId") ?? xml.nothing()).text,
+        secret_access_key: secret.hide((v.child("SecretAccessKey") ?? xml.nothing()).text),
+        session_token: (v.child("SessionToken") ?? xml.nothing()).text,
+        expiration: aws.from_date((v.child("Expiration") ?? xml.nothing()).text),
+    }
+}
+
+fn r_federated_user(v: xml.Node) -> FederatedUser {
+    FederatedUser {
+        federated_user_id: (v.child("FederatedUserId") ?? xml.nothing()).text,
+        arn: (v.child("Arn") ?? xml.nothing()).text,
+    }
+}

@@ -1,0 +1,827 @@
+// SQS of AWS, version 2012-11-05. Written by gen.lmn from the definition
+// that AWS publishes (https://github.com/aws/api-models-aws, Apache License
+// 2.0): change that and not this file.
+use aws
+use json
+
+// Adds a permission to a queue for a specific principal.
+// Refused with InvalidAddress, InvalidSecurity, OverLimit, QueueDoesNotExist,
+//   RequestThrottled, UnsupportedOperation.
+pub fn add_permission(c: aws.Client, queue_url: Str, label: Str, aws_account_ids: List[Str], actions: List[Str]) -> Result[(), aws.Failure] {
+    c.send(call_add_permission(queue_url, label, aws_account_ids, actions))?
+    Ok(())
+}
+
+fn call_add_permission(queue_url: Str, label: Str, aws_account_ids: List[Str], actions: List[Str]) -> aws.Call {
+    let mut o: List[json.Field] = []
+    o.push(json.field("QueueUrl", json.Str(queue_url)))
+    o.push(json.field("Label", json.Str(label)))
+    o.push(json.field("AWSAccountIds", json.Arr(aws_account_ids.map(|x| json.Str(x)))))
+    o.push(json.field("Actions", json.Arr(actions.map(|x| json.Str(x)))))
+    { aws.call("sqs", "sqs", "AddPermission", "POST", "/") with headers: [("content-type", "application/x-amz-json-1.0"), ("x-amz-target", "AmazonSQS.AddPermission")], body: json.stringify(json.Obj(o)).to_bytes() }
+}
+
+// Cancels a specified message movement task.
+// Refused with InvalidAddress, InvalidSecurity, RequestThrottled,
+//   ResourceNotFoundException, UnsupportedOperation.
+pub fn cancel_message_move_task(c: aws.Client, task_handle: Str) -> Result[CancelMessageMoveTaskResult, aws.Failure] {
+    let r = c.send(call_cancel_message_move_task(task_handle))?
+    let v = aws.read_json(r, "sqs CancelMessageMoveTask")?
+    Ok(CancelMessageMoveTaskResult {
+        approximate_number_of_messages_moved: aws.at(v, "ApproximateNumberOfMessagesMoved").map(|x| x.as_int() ?? 0),
+    })
+}
+
+fn call_cancel_message_move_task(task_handle: Str) -> aws.Call {
+    let mut o: List[json.Field] = []
+    o.push(json.field("TaskHandle", json.Str(task_handle)))
+    { aws.call("sqs", "sqs", "CancelMessageMoveTask", "POST", "/") with headers: [("content-type", "application/x-amz-json-1.0"), ("x-amz-target", "AmazonSQS.CancelMessageMoveTask")], body: json.stringify(json.Obj(o)).to_bytes() }
+}
+
+// Changes the visibility timeout of a specified message in a queue to a new
+// value.
+// Refused with InvalidAddress, InvalidSecurity, MessageNotInflight,
+//   QueueDoesNotExist, ReceiptHandleIsInvalid, RequestThrottled,
+//   UnsupportedOperation.
+pub fn change_message_visibility(c: aws.Client, queue_url: Str, receipt_handle: Str, visibility_timeout: Int) -> Result[(), aws.Failure] {
+    c.send(call_change_message_visibility(queue_url, receipt_handle, visibility_timeout))?
+    Ok(())
+}
+
+fn call_change_message_visibility(queue_url: Str, receipt_handle: Str, visibility_timeout: Int) -> aws.Call {
+    let mut o: List[json.Field] = []
+    o.push(json.field("QueueUrl", json.Str(queue_url)))
+    o.push(json.field("ReceiptHandle", json.Str(receipt_handle)))
+    o.push(json.field("VisibilityTimeout", json.Int(visibility_timeout)))
+    { aws.call("sqs", "sqs", "ChangeMessageVisibility", "POST", "/") with headers: [("content-type", "application/x-amz-json-1.0"), ("x-amz-target", "AmazonSQS.ChangeMessageVisibility")], body: json.stringify(json.Obj(o)).to_bytes() }
+}
+
+// Changes the visibility timeout of multiple messages.
+// Refused with BatchEntryIdsNotDistinct, EmptyBatchRequest, InvalidAddress,
+//   InvalidBatchEntryId, InvalidSecurity, QueueDoesNotExist,
+//   RequestThrottled, TooManyEntriesInBatchRequest, UnsupportedOperation.
+pub fn change_message_visibility_batch(c: aws.Client, queue_url: Str, entries: List[ChangeMessageVisibilityBatchRequestEntry]) -> Result[ChangeMessageVisibilityBatchResult, aws.Failure] {
+    let r = c.send(call_change_message_visibility_batch(queue_url, entries))?
+    let v = aws.read_json(r, "sqs ChangeMessageVisibilityBatch")?
+    Ok(ChangeMessageVisibilityBatchResult {
+        successful: ((aws.at(v, "Successful") ?? json.Null).as_list() ?? []).map(|x| r_change_message_visibility_batch_result_entry(x)),
+        failed: ((aws.at(v, "Failed") ?? json.Null).as_list() ?? []).map(|x| r_batch_result_error_entry(x)),
+    })
+}
+
+fn call_change_message_visibility_batch(queue_url: Str, entries: List[ChangeMessageVisibilityBatchRequestEntry]) -> aws.Call {
+    let mut o: List[json.Field] = []
+    o.push(json.field("QueueUrl", json.Str(queue_url)))
+    o.push(json.field("Entries", json.Arr(entries.map(|x| w_change_message_visibility_batch_request_entry(x)))))
+    { aws.call("sqs", "sqs", "ChangeMessageVisibilityBatch", "POST", "/") with headers: [("content-type", "application/x-amz-json-1.0"), ("x-amz-target", "AmazonSQS.ChangeMessageVisibilityBatch")], body: json.stringify(json.Obj(o)).to_bytes() }
+}
+
+// Creates a new standard or FIFO queue.
+// Refused with InvalidAddress, InvalidAttributeName, InvalidAttributeValue,
+//   InvalidSecurity, QueueDeletedRecently, QueueNameExists, RequestThrottled,
+//   UnsupportedOperation.
+pub fn create_queue(c: aws.Client, queue_name: Str, attributes: List[(Str, Str)] = [], tags: List[(Str, Str)] = []) -> Result[CreateQueueResult, aws.Failure] {
+    let r = c.send(call_create_queue(queue_name, attributes, tags))?
+    let v = aws.read_json(r, "sqs CreateQueue")?
+    Ok(CreateQueueResult {
+        queue_url: aws.at(v, "QueueUrl").map(|x| x.as_str() ?? ""),
+    })
+}
+
+fn call_create_queue(queue_name: Str, attributes: List[(Str, Str)], tags: List[(Str, Str)]) -> aws.Call {
+    let mut o: List[json.Field] = []
+    o.push(json.field("QueueName", json.Str(queue_name)))
+    if !attributes.is_empty() {
+        o.push(json.field("Attributes", json.Obj(attributes.map(|x| json.field(x.0, json.Str(x.1))))))
+    }
+    if !tags.is_empty() {
+        o.push(json.field("tags", json.Obj(tags.map(|x| json.field(x.0, json.Str(x.1))))))
+    }
+    { aws.call("sqs", "sqs", "CreateQueue", "POST", "/") with headers: [("content-type", "application/x-amz-json-1.0"), ("x-amz-target", "AmazonSQS.CreateQueue")], body: json.stringify(json.Obj(o)).to_bytes() }
+}
+
+// Deletes the specified message from the specified queue.
+// Refused with InvalidAddress, InvalidIdFormat, InvalidSecurity,
+//   QueueDoesNotExist, ReceiptHandleIsInvalid, RequestThrottled,
+//   UnsupportedOperation.
+pub fn delete_message(c: aws.Client, queue_url: Str, receipt_handle: Str) -> Result[(), aws.Failure] {
+    c.send(call_delete_message(queue_url, receipt_handle))?
+    Ok(())
+}
+
+fn call_delete_message(queue_url: Str, receipt_handle: Str) -> aws.Call {
+    let mut o: List[json.Field] = []
+    o.push(json.field("QueueUrl", json.Str(queue_url)))
+    o.push(json.field("ReceiptHandle", json.Str(receipt_handle)))
+    { aws.call("sqs", "sqs", "DeleteMessage", "POST", "/") with headers: [("content-type", "application/x-amz-json-1.0"), ("x-amz-target", "AmazonSQS.DeleteMessage")], body: json.stringify(json.Obj(o)).to_bytes() }
+}
+
+// Deletes up to ten messages from the specified queue.
+// Refused with BatchEntryIdsNotDistinct, EmptyBatchRequest, InvalidAddress,
+//   InvalidBatchEntryId, InvalidSecurity, QueueDoesNotExist,
+//   RequestThrottled, TooManyEntriesInBatchRequest, UnsupportedOperation.
+pub fn delete_message_batch(c: aws.Client, queue_url: Str, entries: List[DeleteMessageBatchRequestEntry]) -> Result[DeleteMessageBatchResult, aws.Failure] {
+    let r = c.send(call_delete_message_batch(queue_url, entries))?
+    let v = aws.read_json(r, "sqs DeleteMessageBatch")?
+    Ok(DeleteMessageBatchResult {
+        successful: ((aws.at(v, "Successful") ?? json.Null).as_list() ?? []).map(|x| r_delete_message_batch_result_entry(x)),
+        failed: ((aws.at(v, "Failed") ?? json.Null).as_list() ?? []).map(|x| r_batch_result_error_entry(x)),
+    })
+}
+
+fn call_delete_message_batch(queue_url: Str, entries: List[DeleteMessageBatchRequestEntry]) -> aws.Call {
+    let mut o: List[json.Field] = []
+    o.push(json.field("QueueUrl", json.Str(queue_url)))
+    o.push(json.field("Entries", json.Arr(entries.map(|x| w_delete_message_batch_request_entry(x)))))
+    { aws.call("sqs", "sqs", "DeleteMessageBatch", "POST", "/") with headers: [("content-type", "application/x-amz-json-1.0"), ("x-amz-target", "AmazonSQS.DeleteMessageBatch")], body: json.stringify(json.Obj(o)).to_bytes() }
+}
+
+// Deletes the queue specified by the QueueUrl, regardless of the queue's
+// contents.
+// Refused with InvalidAddress, InvalidSecurity, QueueDoesNotExist,
+//   RequestThrottled, UnsupportedOperation.
+pub fn delete_queue(c: aws.Client, queue_url: Str) -> Result[(), aws.Failure] {
+    c.send(call_delete_queue(queue_url))?
+    Ok(())
+}
+
+fn call_delete_queue(queue_url: Str) -> aws.Call {
+    let mut o: List[json.Field] = []
+    o.push(json.field("QueueUrl", json.Str(queue_url)))
+    { aws.call("sqs", "sqs", "DeleteQueue", "POST", "/") with headers: [("content-type", "application/x-amz-json-1.0"), ("x-amz-target", "AmazonSQS.DeleteQueue")], body: json.stringify(json.Obj(o)).to_bytes() }
+}
+
+// Gets attributes for the specified queue.
+// Refused with InvalidAddress, InvalidAttributeName, InvalidSecurity,
+//   QueueDoesNotExist, RequestThrottled, UnsupportedOperation.
+pub fn get_queue_attributes(c: aws.Client, queue_url: Str, attribute_names: List[Str] = []) -> Result[GetQueueAttributesResult, aws.Failure] {
+    let r = c.send(call_get_queue_attributes(queue_url, attribute_names))?
+    let v = aws.read_json(r, "sqs GetQueueAttributes")?
+    Ok(GetQueueAttributesResult {
+        attributes: map(aws.fields(aws.at(v, "Attributes") ?? json.Null).map(|x| (x.0, x.1.as_str() ?? ""))),
+    })
+}
+
+fn call_get_queue_attributes(queue_url: Str, attribute_names: List[Str]) -> aws.Call {
+    let mut o: List[json.Field] = []
+    o.push(json.field("QueueUrl", json.Str(queue_url)))
+    if !attribute_names.is_empty() {
+        o.push(json.field("AttributeNames", json.Arr(attribute_names.map(|x| json.Str(x)))))
+    }
+    { aws.call("sqs", "sqs", "GetQueueAttributes", "POST", "/") with headers: [("content-type", "application/x-amz-json-1.0"), ("x-amz-target", "AmazonSQS.GetQueueAttributes")], body: json.stringify(json.Obj(o)).to_bytes() }
+}
+
+// The GetQueueUrl API returns the URL of an existing Amazon SQS queue.
+// Refused with InvalidAddress, InvalidSecurity, QueueDoesNotExist,
+//   RequestThrottled, UnsupportedOperation.
+pub fn get_queue_url(c: aws.Client, queue_name: Str, queue_owner_aws_account_id: Option[Str] = None) -> Result[GetQueueUrlResult, aws.Failure] {
+    let r = c.send(call_get_queue_url(queue_name, queue_owner_aws_account_id))?
+    let v = aws.read_json(r, "sqs GetQueueUrl")?
+    Ok(GetQueueUrlResult {
+        queue_url: aws.at(v, "QueueUrl").map(|x| x.as_str() ?? ""),
+    })
+}
+
+fn call_get_queue_url(queue_name: Str, queue_owner_aws_account_id: Option[Str]) -> aws.Call {
+    let mut o: List[json.Field] = []
+    o.push(json.field("QueueName", json.Str(queue_name)))
+    if let Some(x) = queue_owner_aws_account_id {
+        o.push(json.field("QueueOwnerAWSAccountId", json.Str(x)))
+    }
+    { aws.call("sqs", "sqs", "GetQueueUrl", "POST", "/") with headers: [("content-type", "application/x-amz-json-1.0"), ("x-amz-target", "AmazonSQS.GetQueueUrl")], body: json.stringify(json.Obj(o)).to_bytes() }
+}
+
+// Returns a list of your queues that have the RedrivePolicy queue attribute
+// configured with a dead-letter queue.
+// Refused with InvalidAddress, InvalidSecurity, QueueDoesNotExist,
+//   RequestThrottled, UnsupportedOperation.
+pub fn list_dead_letter_source_queues(c: aws.Client, queue_url: Str, next_token: Option[Str] = None, max_results: Option[Int] = None) -> Result[ListDeadLetterSourceQueuesResult, aws.Failure] {
+    let r = c.send(call_list_dead_letter_source_queues(queue_url, next_token, max_results))?
+    let v = aws.read_json(r, "sqs ListDeadLetterSourceQueues")?
+    Ok(ListDeadLetterSourceQueuesResult {
+        queue_urls: ((aws.at(v, "queueUrls") ?? json.Null).as_list() ?? []).map(|x| x.as_str() ?? ""),
+        next_token: aws.at(v, "NextToken").map(|x| x.as_str() ?? ""),
+    })
+}
+
+fn call_list_dead_letter_source_queues(queue_url: Str, next_token: Option[Str], max_results: Option[Int]) -> aws.Call {
+    let mut o: List[json.Field] = []
+    o.push(json.field("QueueUrl", json.Str(queue_url)))
+    if let Some(x) = next_token {
+        o.push(json.field("NextToken", json.Str(x)))
+    }
+    if let Some(x) = max_results {
+        o.push(json.field("MaxResults", json.Int(x)))
+    }
+    { aws.call("sqs", "sqs", "ListDeadLetterSourceQueues", "POST", "/") with headers: [("content-type", "application/x-amz-json-1.0"), ("x-amz-target", "AmazonSQS.ListDeadLetterSourceQueues")], body: json.stringify(json.Obj(o)).to_bytes() }
+}
+
+// Gets the most recent message movement tasks (up to 10) under a specific
+// source queue.
+// Refused with InvalidAddress, InvalidSecurity, RequestThrottled,
+//   ResourceNotFoundException, UnsupportedOperation.
+pub fn list_message_move_tasks(c: aws.Client, source_arn: Str, max_results: Option[Int] = None) -> Result[ListMessageMoveTasksResult, aws.Failure] {
+    let r = c.send(call_list_message_move_tasks(source_arn, max_results))?
+    let v = aws.read_json(r, "sqs ListMessageMoveTasks")?
+    Ok(ListMessageMoveTasksResult {
+        results: ((aws.at(v, "Results") ?? json.Null).as_list() ?? []).map(|x| r_list_message_move_tasks_result_entry(x)),
+    })
+}
+
+fn call_list_message_move_tasks(source_arn: Str, max_results: Option[Int]) -> aws.Call {
+    let mut o: List[json.Field] = []
+    o.push(json.field("SourceArn", json.Str(source_arn)))
+    if let Some(x) = max_results {
+        o.push(json.field("MaxResults", json.Int(x)))
+    }
+    { aws.call("sqs", "sqs", "ListMessageMoveTasks", "POST", "/") with headers: [("content-type", "application/x-amz-json-1.0"), ("x-amz-target", "AmazonSQS.ListMessageMoveTasks")], body: json.stringify(json.Obj(o)).to_bytes() }
+}
+
+// List all cost allocation tags added to the specified Amazon SQS queue.
+// Refused with InvalidAddress, InvalidSecurity, QueueDoesNotExist,
+//   RequestThrottled, UnsupportedOperation.
+pub fn list_queue_tags(c: aws.Client, queue_url: Str) -> Result[ListQueueTagsResult, aws.Failure] {
+    let r = c.send(call_list_queue_tags(queue_url))?
+    let v = aws.read_json(r, "sqs ListQueueTags")?
+    Ok(ListQueueTagsResult {
+        tags: map(aws.fields(aws.at(v, "Tags") ?? json.Null).map(|x| (x.0, x.1.as_str() ?? ""))),
+    })
+}
+
+fn call_list_queue_tags(queue_url: Str) -> aws.Call {
+    let mut o: List[json.Field] = []
+    o.push(json.field("QueueUrl", json.Str(queue_url)))
+    { aws.call("sqs", "sqs", "ListQueueTags", "POST", "/") with headers: [("content-type", "application/x-amz-json-1.0"), ("x-amz-target", "AmazonSQS.ListQueueTags")], body: json.stringify(json.Obj(o)).to_bytes() }
+}
+
+// Returns a list of your queues in the current region.
+// Refused with InvalidAddress, InvalidSecurity, RequestThrottled,
+//   UnsupportedOperation.
+pub fn list_queues(c: aws.Client, queue_name_prefix: Option[Str] = None, next_token: Option[Str] = None, max_results: Option[Int] = None) -> Result[ListQueuesResult, aws.Failure] {
+    let r = c.send(call_list_queues(queue_name_prefix, next_token, max_results))?
+    let v = aws.read_json(r, "sqs ListQueues")?
+    Ok(ListQueuesResult {
+        queue_urls: ((aws.at(v, "QueueUrls") ?? json.Null).as_list() ?? []).map(|x| x.as_str() ?? ""),
+        next_token: aws.at(v, "NextToken").map(|x| x.as_str() ?? ""),
+    })
+}
+
+fn call_list_queues(queue_name_prefix: Option[Str], next_token: Option[Str], max_results: Option[Int]) -> aws.Call {
+    let mut o: List[json.Field] = []
+    if let Some(x) = queue_name_prefix {
+        o.push(json.field("QueueNamePrefix", json.Str(x)))
+    }
+    if let Some(x) = next_token {
+        o.push(json.field("NextToken", json.Str(x)))
+    }
+    if let Some(x) = max_results {
+        o.push(json.field("MaxResults", json.Int(x)))
+    }
+    { aws.call("sqs", "sqs", "ListQueues", "POST", "/") with headers: [("content-type", "application/x-amz-json-1.0"), ("x-amz-target", "AmazonSQS.ListQueues")], body: json.stringify(json.Obj(o)).to_bytes() }
+}
+
+// Deletes available messages in a queue (including in-flight messages)
+// specified by the QueueURL parameter.
+// Refused with InvalidAddress, InvalidSecurity, PurgeQueueInProgress,
+//   QueueDoesNotExist, RequestThrottled, UnsupportedOperation.
+pub fn purge_queue(c: aws.Client, queue_url: Str) -> Result[(), aws.Failure] {
+    c.send(call_purge_queue(queue_url))?
+    Ok(())
+}
+
+fn call_purge_queue(queue_url: Str) -> aws.Call {
+    let mut o: List[json.Field] = []
+    o.push(json.field("QueueUrl", json.Str(queue_url)))
+    { aws.call("sqs", "sqs", "PurgeQueue", "POST", "/") with headers: [("content-type", "application/x-amz-json-1.0"), ("x-amz-target", "AmazonSQS.PurgeQueue")], body: json.stringify(json.Obj(o)).to_bytes() }
+}
+
+// Retrieves one or more messages (up to 10), from the specified queue.
+// Refused with InvalidAddress, InvalidSecurity, KmsAccessDenied, KmsDisabled,
+//   KmsInvalidKeyUsage, KmsInvalidState, KmsNotFound, KmsOptInRequired,
+//   KmsThrottled, OverLimit, QueueDoesNotExist, RequestThrottled,
+//   UnsupportedOperation.
+pub fn receive_message(c: aws.Client, queue_url: Str, attribute_names: List[Str] = [], message_system_attribute_names: List[Str] = [], message_attribute_names: List[Str] = [], max_number_of_messages: Option[Int] = None, visibility_timeout: Option[Int] = None, wait_time_seconds: Option[Int] = None, receive_request_attempt_id: Option[Str] = None) -> Result[ReceiveMessageResult, aws.Failure] {
+    let r = c.send(call_receive_message(queue_url, attribute_names, message_system_attribute_names, message_attribute_names, max_number_of_messages, visibility_timeout, wait_time_seconds, receive_request_attempt_id))?
+    let v = aws.read_json(r, "sqs ReceiveMessage")?
+    Ok(ReceiveMessageResult {
+        messages: ((aws.at(v, "Messages") ?? json.Null).as_list() ?? []).map(|x| r_message(x)),
+    })
+}
+
+fn call_receive_message(queue_url: Str, attribute_names: List[Str], message_system_attribute_names: List[Str], message_attribute_names: List[Str], max_number_of_messages: Option[Int], visibility_timeout: Option[Int], wait_time_seconds: Option[Int], receive_request_attempt_id: Option[Str]) -> aws.Call {
+    let mut o: List[json.Field] = []
+    o.push(json.field("QueueUrl", json.Str(queue_url)))
+    if !attribute_names.is_empty() {
+        o.push(json.field("AttributeNames", json.Arr(attribute_names.map(|x| json.Str(x)))))
+    }
+    if !message_system_attribute_names.is_empty() {
+        o.push(json.field("MessageSystemAttributeNames", json.Arr(message_system_attribute_names.map(|x| json.Str(x)))))
+    }
+    if !message_attribute_names.is_empty() {
+        o.push(json.field("MessageAttributeNames", json.Arr(message_attribute_names.map(|x| json.Str(x)))))
+    }
+    if let Some(x) = max_number_of_messages {
+        o.push(json.field("MaxNumberOfMessages", json.Int(x)))
+    }
+    if let Some(x) = visibility_timeout {
+        o.push(json.field("VisibilityTimeout", json.Int(x)))
+    }
+    if let Some(x) = wait_time_seconds {
+        o.push(json.field("WaitTimeSeconds", json.Int(x)))
+    }
+    if let Some(x) = receive_request_attempt_id {
+        o.push(json.field("ReceiveRequestAttemptId", json.Str(x)))
+    }
+    { aws.call("sqs", "sqs", "ReceiveMessage", "POST", "/") with headers: [("content-type", "application/x-amz-json-1.0"), ("x-amz-target", "AmazonSQS.ReceiveMessage")], body: json.stringify(json.Obj(o)).to_bytes() }
+}
+
+// Revokes any permissions in the queue policy that matches the specified Label
+// parameter.
+// Refused with InvalidAddress, InvalidSecurity, QueueDoesNotExist,
+//   RequestThrottled, UnsupportedOperation.
+pub fn remove_permission(c: aws.Client, queue_url: Str, label: Str) -> Result[(), aws.Failure] {
+    c.send(call_remove_permission(queue_url, label))?
+    Ok(())
+}
+
+fn call_remove_permission(queue_url: Str, label: Str) -> aws.Call {
+    let mut o: List[json.Field] = []
+    o.push(json.field("QueueUrl", json.Str(queue_url)))
+    o.push(json.field("Label", json.Str(label)))
+    { aws.call("sqs", "sqs", "RemovePermission", "POST", "/") with headers: [("content-type", "application/x-amz-json-1.0"), ("x-amz-target", "AmazonSQS.RemovePermission")], body: json.stringify(json.Obj(o)).to_bytes() }
+}
+
+// Delivers a message to the specified queue.
+// Refused with InvalidAddress, InvalidMessageContents, InvalidSecurity,
+//   KmsAccessDenied, KmsDisabled, KmsInvalidKeyUsage, KmsInvalidState,
+//   KmsNotFound, KmsOptInRequired, KmsThrottled, QueueDoesNotExist,
+//   RequestThrottled, UnsupportedOperation.
+pub fn send_message(c: aws.Client, queue_url: Str, message_body: Str, delay_seconds: Option[Int] = None, message_attributes: List[(Str, MessageAttributeValue)] = [], message_system_attributes: List[(Str, MessageSystemAttributeValue)] = [], message_deduplication_id: Option[Str] = None, message_group_id: Option[Str] = None) -> Result[SendMessageResult, aws.Failure] {
+    let r = c.send(call_send_message(queue_url, message_body, delay_seconds, message_attributes, message_system_attributes, message_deduplication_id, message_group_id))?
+    let v = aws.read_json(r, "sqs SendMessage")?
+    Ok(SendMessageResult {
+        md5_of_message_body: aws.at(v, "MD5OfMessageBody").map(|x| x.as_str() ?? ""),
+        md5_of_message_attributes: aws.at(v, "MD5OfMessageAttributes").map(|x| x.as_str() ?? ""),
+        md5_of_message_system_attributes: aws.at(v, "MD5OfMessageSystemAttributes").map(|x| x.as_str() ?? ""),
+        message_id: aws.at(v, "MessageId").map(|x| x.as_str() ?? ""),
+        sequence_number: aws.at(v, "SequenceNumber").map(|x| x.as_str() ?? ""),
+    })
+}
+
+fn call_send_message(queue_url: Str, message_body: Str, delay_seconds: Option[Int], message_attributes: List[(Str, MessageAttributeValue)], message_system_attributes: List[(Str, MessageSystemAttributeValue)], message_deduplication_id: Option[Str], message_group_id: Option[Str]) -> aws.Call {
+    let mut o: List[json.Field] = []
+    o.push(json.field("QueueUrl", json.Str(queue_url)))
+    o.push(json.field("MessageBody", json.Str(message_body)))
+    if let Some(x) = delay_seconds {
+        o.push(json.field("DelaySeconds", json.Int(x)))
+    }
+    if !message_attributes.is_empty() {
+        o.push(json.field("MessageAttributes", json.Obj(message_attributes.map(|x| json.field(x.0, w_message_attribute_value(x.1))))))
+    }
+    if !message_system_attributes.is_empty() {
+        o.push(json.field("MessageSystemAttributes", json.Obj(message_system_attributes.map(|x| json.field(x.0, w_message_system_attribute_value(x.1))))))
+    }
+    if let Some(x) = message_deduplication_id {
+        o.push(json.field("MessageDeduplicationId", json.Str(x)))
+    }
+    if let Some(x) = message_group_id {
+        o.push(json.field("MessageGroupId", json.Str(x)))
+    }
+    { aws.call("sqs", "sqs", "SendMessage", "POST", "/") with headers: [("content-type", "application/x-amz-json-1.0"), ("x-amz-target", "AmazonSQS.SendMessage")], body: json.stringify(json.Obj(o)).to_bytes() }
+}
+
+// You can use SendMessageBatch to send up to 10 messages to the specified queue
+// by assigning either identical or different values to each message (or by not
+// assigning values at all).
+// Refused with BatchEntryIdsNotDistinct, BatchRequestTooLong,
+//   EmptyBatchRequest, InvalidAddress, InvalidBatchEntryId, InvalidSecurity,
+//   KmsAccessDenied, KmsDisabled, KmsInvalidKeyUsage, KmsInvalidState,
+//   KmsNotFound, KmsOptInRequired, KmsThrottled, QueueDoesNotExist,
+//   RequestThrottled, TooManyEntriesInBatchRequest, UnsupportedOperation.
+pub fn send_message_batch(c: aws.Client, queue_url: Str, entries: List[SendMessageBatchRequestEntry]) -> Result[SendMessageBatchResult, aws.Failure] {
+    let r = c.send(call_send_message_batch(queue_url, entries))?
+    let v = aws.read_json(r, "sqs SendMessageBatch")?
+    Ok(SendMessageBatchResult {
+        successful: ((aws.at(v, "Successful") ?? json.Null).as_list() ?? []).map(|x| r_send_message_batch_result_entry(x)),
+        failed: ((aws.at(v, "Failed") ?? json.Null).as_list() ?? []).map(|x| r_batch_result_error_entry(x)),
+    })
+}
+
+fn call_send_message_batch(queue_url: Str, entries: List[SendMessageBatchRequestEntry]) -> aws.Call {
+    let mut o: List[json.Field] = []
+    o.push(json.field("QueueUrl", json.Str(queue_url)))
+    o.push(json.field("Entries", json.Arr(entries.map(|x| w_send_message_batch_request_entry(x)))))
+    { aws.call("sqs", "sqs", "SendMessageBatch", "POST", "/") with headers: [("content-type", "application/x-amz-json-1.0"), ("x-amz-target", "AmazonSQS.SendMessageBatch")], body: json.stringify(json.Obj(o)).to_bytes() }
+}
+
+// Sets the value of one or more queue attributes, like a policy.
+// Refused with InvalidAddress, InvalidAttributeName, InvalidAttributeValue,
+//   InvalidSecurity, OverLimit, QueueDoesNotExist, RequestThrottled,
+//   UnsupportedOperation.
+pub fn set_queue_attributes(c: aws.Client, queue_url: Str, attributes: List[(Str, Str)]) -> Result[(), aws.Failure] {
+    c.send(call_set_queue_attributes(queue_url, attributes))?
+    Ok(())
+}
+
+fn call_set_queue_attributes(queue_url: Str, attributes: List[(Str, Str)]) -> aws.Call {
+    let mut o: List[json.Field] = []
+    o.push(json.field("QueueUrl", json.Str(queue_url)))
+    o.push(json.field("Attributes", json.Obj(attributes.map(|x| json.field(x.0, json.Str(x.1))))))
+    { aws.call("sqs", "sqs", "SetQueueAttributes", "POST", "/") with headers: [("content-type", "application/x-amz-json-1.0"), ("x-amz-target", "AmazonSQS.SetQueueAttributes")], body: json.stringify(json.Obj(o)).to_bytes() }
+}
+
+// Starts an asynchronous task to move messages from a specified source queue to
+// a specified destination queue.
+// Refused with InvalidAddress, InvalidSecurity, RequestThrottled,
+//   ResourceNotFoundException, UnsupportedOperation.
+pub fn start_message_move_task(c: aws.Client, source_arn: Str, destination_arn: Option[Str] = None, max_number_of_messages_per_second: Option[Int] = None) -> Result[StartMessageMoveTaskResult, aws.Failure] {
+    let r = c.send(call_start_message_move_task(source_arn, destination_arn, max_number_of_messages_per_second))?
+    let v = aws.read_json(r, "sqs StartMessageMoveTask")?
+    Ok(StartMessageMoveTaskResult {
+        task_handle: aws.at(v, "TaskHandle").map(|x| x.as_str() ?? ""),
+    })
+}
+
+fn call_start_message_move_task(source_arn: Str, destination_arn: Option[Str], max_number_of_messages_per_second: Option[Int]) -> aws.Call {
+    let mut o: List[json.Field] = []
+    o.push(json.field("SourceArn", json.Str(source_arn)))
+    if let Some(x) = destination_arn {
+        o.push(json.field("DestinationArn", json.Str(x)))
+    }
+    if let Some(x) = max_number_of_messages_per_second {
+        o.push(json.field("MaxNumberOfMessagesPerSecond", json.Int(x)))
+    }
+    { aws.call("sqs", "sqs", "StartMessageMoveTask", "POST", "/") with headers: [("content-type", "application/x-amz-json-1.0"), ("x-amz-target", "AmazonSQS.StartMessageMoveTask")], body: json.stringify(json.Obj(o)).to_bytes() }
+}
+
+// Add cost allocation tags to the specified Amazon SQS queue.
+// Refused with InvalidAddress, InvalidSecurity, QueueDoesNotExist,
+//   RequestThrottled, UnsupportedOperation.
+pub fn tag_queue(c: aws.Client, queue_url: Str, tags: List[(Str, Str)]) -> Result[(), aws.Failure] {
+    c.send(call_tag_queue(queue_url, tags))?
+    Ok(())
+}
+
+fn call_tag_queue(queue_url: Str, tags: List[(Str, Str)]) -> aws.Call {
+    let mut o: List[json.Field] = []
+    o.push(json.field("QueueUrl", json.Str(queue_url)))
+    o.push(json.field("Tags", json.Obj(tags.map(|x| json.field(x.0, json.Str(x.1))))))
+    { aws.call("sqs", "sqs", "TagQueue", "POST", "/") with headers: [("content-type", "application/x-amz-json-1.0"), ("x-amz-target", "AmazonSQS.TagQueue")], body: json.stringify(json.Obj(o)).to_bytes() }
+}
+
+// Remove cost allocation tags from the specified Amazon SQS queue.
+// Refused with InvalidAddress, InvalidSecurity, QueueDoesNotExist,
+//   RequestThrottled, UnsupportedOperation.
+pub fn untag_queue(c: aws.Client, queue_url: Str, tag_keys: List[Str]) -> Result[(), aws.Failure] {
+    c.send(call_untag_queue(queue_url, tag_keys))?
+    Ok(())
+}
+
+fn call_untag_queue(queue_url: Str, tag_keys: List[Str]) -> aws.Call {
+    let mut o: List[json.Field] = []
+    o.push(json.field("QueueUrl", json.Str(queue_url)))
+    o.push(json.field("TagKeys", json.Arr(tag_keys.map(|x| json.Str(x)))))
+    { aws.call("sqs", "sqs", "UntagQueue", "POST", "/") with headers: [("content-type", "application/x-amz-json-1.0"), ("x-amz-target", "AmazonSQS.UntagQueue")], body: json.stringify(json.Obj(o)).to_bytes() }
+}
+
+// Gives a detailed description of the result of an action on each entry in the
+// request.
+pub struct BatchResultErrorEntry {
+    pub id: Str,
+    pub sender_fault: Bool,
+    pub code: Str,
+    pub message: Option[Str],
+}
+
+pub struct CancelMessageMoveTaskResult {
+    pub approximate_number_of_messages_moved: Option[Int],
+}
+
+// Encloses a receipt handle and an entry ID for each message in
+// ChangeMessageVisibilityBatch.
+pub struct ChangeMessageVisibilityBatchRequestEntry {
+    pub id: Str,
+    pub receipt_handle: Str,
+    pub visibility_timeout: Option[Int],
+}
+
+pub fn change_message_visibility_batch_request_entry(id: Str, receipt_handle: Str, visibility_timeout: Option[Int] = None) -> ChangeMessageVisibilityBatchRequestEntry {
+    ChangeMessageVisibilityBatchRequestEntry { id, receipt_handle, visibility_timeout }
+}
+
+// For each message in the batch, the response contains a
+// ChangeMessageVisibilityBatchResultEntry tag if the message succeeds or a
+// BatchResultErrorEntry tag if the message fails.
+pub struct ChangeMessageVisibilityBatchResult {
+    pub successful: List[ChangeMessageVisibilityBatchResultEntry],
+    pub failed: List[BatchResultErrorEntry],
+}
+
+// Encloses the Id of an entry in ChangeMessageVisibilityBatch.
+pub struct ChangeMessageVisibilityBatchResultEntry {
+    pub id: Str,
+}
+
+// Returns the QueueUrl attribute of the created queue.
+pub struct CreateQueueResult {
+    pub queue_url: Option[Str],
+}
+
+// Encloses a receipt handle and an identifier for it.
+pub struct DeleteMessageBatchRequestEntry {
+    pub id: Str,
+    pub receipt_handle: Str,
+}
+
+pub fn delete_message_batch_request_entry(id: Str, receipt_handle: Str) -> DeleteMessageBatchRequestEntry {
+    DeleteMessageBatchRequestEntry { id, receipt_handle }
+}
+
+// For each message in the batch, the response contains a
+// DeleteMessageBatchResultEntry tag if the message is deleted or a
+// BatchResultErrorEntry tag if the message can't be deleted.
+pub struct DeleteMessageBatchResult {
+    pub successful: List[DeleteMessageBatchResultEntry],
+    pub failed: List[BatchResultErrorEntry],
+}
+
+// Encloses the Id of an entry in DeleteMessageBatch.
+pub struct DeleteMessageBatchResultEntry {
+    pub id: Str,
+}
+
+// A list of returned queue attributes.
+pub struct GetQueueAttributesResult {
+    pub attributes: Map[Str, Str],
+}
+
+// For more information, see Interpreting Responses in the Amazon SQS Developer
+// Guide.
+pub struct GetQueueUrlResult {
+    pub queue_url: Option[Str],
+}
+
+// A list of your dead letter source queues.
+pub struct ListDeadLetterSourceQueuesResult {
+    pub queue_urls: List[Str],
+    pub next_token: Option[Str],
+}
+
+pub struct ListMessageMoveTasksResult {
+    pub results: List[ListMessageMoveTasksResultEntry],
+}
+
+// Contains the details of a message movement task.
+pub struct ListMessageMoveTasksResultEntry {
+    pub task_handle: Option[Str],
+    pub status: Option[Str],
+    pub source_arn: Option[Str],
+    pub destination_arn: Option[Str],
+    pub max_number_of_messages_per_second: Option[Int],
+    pub approximate_number_of_messages_moved: Option[Int],
+    pub approximate_number_of_messages_to_move: Option[Int],
+    pub failure_reason: Option[Str],
+    pub started_timestamp: Option[Int],
+}
+
+pub struct ListQueueTagsResult {
+    pub tags: Map[Str, Str],
+}
+
+// A list of your queues.
+pub struct ListQueuesResult {
+    pub queue_urls: List[Str],
+    pub next_token: Option[Str],
+}
+
+// An Amazon SQS message.
+pub struct Message {
+    pub message_id: Option[Str],
+    pub receipt_handle: Option[Str],
+    pub md5_of_body: Option[Str],
+    pub body: Option[Str],
+    pub attributes: Map[Str, Str],
+    pub md5_of_message_attributes: Option[Str],
+    pub message_attributes: Map[Str, MessageAttributeValue],
+}
+
+// The user-specified message attribute value.
+pub struct MessageAttributeValue {
+    pub string_value: Option[Str],
+    pub binary_value: Option[Bytes],
+    pub string_list_values: List[Str],
+    pub binary_list_values: List[Bytes],
+    pub data_type: Str,
+}
+
+pub fn message_attribute_value(data_type: Str, string_value: Option[Str] = None, binary_value: Option[Bytes] = None, string_list_values: List[Str] = [], binary_list_values: List[Bytes] = []) -> MessageAttributeValue {
+    MessageAttributeValue { string_value, binary_value, string_list_values, binary_list_values, data_type }
+}
+
+// The user-specified message system attribute value.
+pub struct MessageSystemAttributeValue {
+    pub string_value: Option[Str],
+    pub binary_value: Option[Bytes],
+    pub string_list_values: List[Str],
+    pub binary_list_values: List[Bytes],
+    pub data_type: Str,
+}
+
+pub fn message_system_attribute_value(data_type: Str, string_value: Option[Str] = None, binary_value: Option[Bytes] = None, string_list_values: List[Str] = [], binary_list_values: List[Bytes] = []) -> MessageSystemAttributeValue {
+    MessageSystemAttributeValue { string_value, binary_value, string_list_values, binary_list_values, data_type }
+}
+
+// A list of received messages.
+pub struct ReceiveMessageResult {
+    pub messages: List[Message],
+}
+
+// Contains the details of a single Amazon SQS message along with an Id.
+pub struct SendMessageBatchRequestEntry {
+    pub id: Str,
+    pub message_body: Str,
+    pub delay_seconds: Option[Int],
+    pub message_attributes: Map[Str, MessageAttributeValue],
+    pub message_system_attributes: Map[Str, MessageSystemAttributeValue],
+    pub message_deduplication_id: Option[Str],
+    pub message_group_id: Option[Str],
+}
+
+pub fn send_message_batch_request_entry(id: Str, message_body: Str, delay_seconds: Option[Int] = None, message_attributes: List[(Str, MessageAttributeValue)] = [], message_system_attributes: List[(Str, MessageSystemAttributeValue)] = [], message_deduplication_id: Option[Str] = None, message_group_id: Option[Str] = None) -> SendMessageBatchRequestEntry {
+    SendMessageBatchRequestEntry { id, message_body, delay_seconds, message_attributes: map(message_attributes), message_system_attributes: map(message_system_attributes), message_deduplication_id, message_group_id }
+}
+
+// For each message in the batch, the response contains a
+// SendMessageBatchResultEntry tag if the message succeeds or a
+// BatchResultErrorEntry tag if the message fails.
+pub struct SendMessageBatchResult {
+    pub successful: List[SendMessageBatchResultEntry],
+    pub failed: List[BatchResultErrorEntry],
+}
+
+// Encloses a MessageId for a successfully-enqueued message in a
+// SendMessageBatch.
+pub struct SendMessageBatchResultEntry {
+    pub id: Str,
+    pub message_id: Str,
+    pub md5_of_message_body: Str,
+    pub md5_of_message_attributes: Option[Str],
+    pub md5_of_message_system_attributes: Option[Str],
+    pub sequence_number: Option[Str],
+}
+
+// The MD5OfMessageBody and MessageId elements.
+pub struct SendMessageResult {
+    pub md5_of_message_body: Option[Str],
+    pub md5_of_message_attributes: Option[Str],
+    pub md5_of_message_system_attributes: Option[Str],
+    pub message_id: Option[Str],
+    pub sequence_number: Option[Str],
+}
+
+pub struct StartMessageMoveTaskResult {
+    pub task_handle: Option[Str],
+}
+
+fn w_change_message_visibility_batch_request_entry(v: ChangeMessageVisibilityBatchRequestEntry) -> json.Value {
+    let mut o: List[json.Field] = []
+    o.push(json.field("Id", json.Str(v.id)))
+    o.push(json.field("ReceiptHandle", json.Str(v.receipt_handle)))
+    if let Some(x) = v.visibility_timeout {
+        o.push(json.field("VisibilityTimeout", json.Int(x)))
+    }
+    json.Obj(o)
+}
+
+fn w_delete_message_batch_request_entry(v: DeleteMessageBatchRequestEntry) -> json.Value {
+    let mut o: List[json.Field] = []
+    o.push(json.field("Id", json.Str(v.id)))
+    o.push(json.field("ReceiptHandle", json.Str(v.receipt_handle)))
+    json.Obj(o)
+}
+
+fn w_message_attribute_value(v: MessageAttributeValue) -> json.Value {
+    let mut o: List[json.Field] = []
+    if let Some(x) = v.string_value {
+        o.push(json.field("StringValue", json.Str(x)))
+    }
+    if let Some(x) = v.binary_value {
+        o.push(json.field("BinaryValue", aws.from_blob(x)))
+    }
+    if !v.string_list_values.is_empty() {
+        o.push(json.field("StringListValues", json.Arr(v.string_list_values.map(|x| json.Str(x)))))
+    }
+    if !v.binary_list_values.is_empty() {
+        o.push(json.field("BinaryListValues", json.Arr(v.binary_list_values.map(|x| aws.from_blob(x)))))
+    }
+    o.push(json.field("DataType", json.Str(v.data_type)))
+    json.Obj(o)
+}
+
+fn w_message_system_attribute_value(v: MessageSystemAttributeValue) -> json.Value {
+    let mut o: List[json.Field] = []
+    if let Some(x) = v.string_value {
+        o.push(json.field("StringValue", json.Str(x)))
+    }
+    if let Some(x) = v.binary_value {
+        o.push(json.field("BinaryValue", aws.from_blob(x)))
+    }
+    if !v.string_list_values.is_empty() {
+        o.push(json.field("StringListValues", json.Arr(v.string_list_values.map(|x| json.Str(x)))))
+    }
+    if !v.binary_list_values.is_empty() {
+        o.push(json.field("BinaryListValues", json.Arr(v.binary_list_values.map(|x| aws.from_blob(x)))))
+    }
+    o.push(json.field("DataType", json.Str(v.data_type)))
+    json.Obj(o)
+}
+
+fn w_send_message_batch_request_entry(v: SendMessageBatchRequestEntry) -> json.Value {
+    let mut o: List[json.Field] = []
+    o.push(json.field("Id", json.Str(v.id)))
+    o.push(json.field("MessageBody", json.Str(v.message_body)))
+    if let Some(x) = v.delay_seconds {
+        o.push(json.field("DelaySeconds", json.Int(x)))
+    }
+    if !v.message_attributes.is_empty() {
+        o.push(json.field("MessageAttributes", json.Obj(v.message_attributes.entries().map(|x| json.field(x.0, w_message_attribute_value(x.1))))))
+    }
+    if !v.message_system_attributes.is_empty() {
+        o.push(json.field("MessageSystemAttributes", json.Obj(v.message_system_attributes.entries().map(|x| json.field(x.0, w_message_system_attribute_value(x.1))))))
+    }
+    if let Some(x) = v.message_deduplication_id {
+        o.push(json.field("MessageDeduplicationId", json.Str(x)))
+    }
+    if let Some(x) = v.message_group_id {
+        o.push(json.field("MessageGroupId", json.Str(x)))
+    }
+    json.Obj(o)
+}
+
+fn r_batch_result_error_entry(v: json.Value) -> BatchResultErrorEntry {
+    BatchResultErrorEntry {
+        id: (aws.at(v, "Id") ?? json.Null).as_str() ?? "",
+        sender_fault: (aws.at(v, "SenderFault") ?? json.Null).as_bool() ?? false,
+        code: (aws.at(v, "Code") ?? json.Null).as_str() ?? "",
+        message: aws.at(v, "Message").map(|x| x.as_str() ?? ""),
+    }
+}
+
+fn r_change_message_visibility_batch_result_entry(v: json.Value) -> ChangeMessageVisibilityBatchResultEntry {
+    ChangeMessageVisibilityBatchResultEntry {
+        id: (aws.at(v, "Id") ?? json.Null).as_str() ?? "",
+    }
+}
+
+fn r_delete_message_batch_result_entry(v: json.Value) -> DeleteMessageBatchResultEntry {
+    DeleteMessageBatchResultEntry {
+        id: (aws.at(v, "Id") ?? json.Null).as_str() ?? "",
+    }
+}
+
+fn r_list_message_move_tasks_result_entry(v: json.Value) -> ListMessageMoveTasksResultEntry {
+    ListMessageMoveTasksResultEntry {
+        task_handle: aws.at(v, "TaskHandle").map(|x| x.as_str() ?? ""),
+        status: aws.at(v, "Status").map(|x| x.as_str() ?? ""),
+        source_arn: aws.at(v, "SourceArn").map(|x| x.as_str() ?? ""),
+        destination_arn: aws.at(v, "DestinationArn").map(|x| x.as_str() ?? ""),
+        max_number_of_messages_per_second: aws.at(v, "MaxNumberOfMessagesPerSecond").map(|x| x.as_int() ?? 0),
+        approximate_number_of_messages_moved: aws.at(v, "ApproximateNumberOfMessagesMoved").map(|x| x.as_int() ?? 0),
+        approximate_number_of_messages_to_move: aws.at(v, "ApproximateNumberOfMessagesToMove").map(|x| x.as_int() ?? 0),
+        failure_reason: aws.at(v, "FailureReason").map(|x| x.as_str() ?? ""),
+        started_timestamp: aws.at(v, "StartedTimestamp").map(|x| x.as_int() ?? 0),
+    }
+}
+
+fn r_message(v: json.Value) -> Message {
+    Message {
+        message_id: aws.at(v, "MessageId").map(|x| x.as_str() ?? ""),
+        receipt_handle: aws.at(v, "ReceiptHandle").map(|x| x.as_str() ?? ""),
+        md5_of_body: aws.at(v, "MD5OfBody").map(|x| x.as_str() ?? ""),
+        body: aws.at(v, "Body").map(|x| x.as_str() ?? ""),
+        attributes: map(aws.fields(aws.at(v, "Attributes") ?? json.Null).map(|x| (x.0, x.1.as_str() ?? ""))),
+        md5_of_message_attributes: aws.at(v, "MD5OfMessageAttributes").map(|x| x.as_str() ?? ""),
+        message_attributes: map(aws.fields(aws.at(v, "MessageAttributes") ?? json.Null).map(|x| (x.0, r_message_attribute_value(x.1)))),
+    }
+}
+
+fn r_message_attribute_value(v: json.Value) -> MessageAttributeValue {
+    MessageAttributeValue {
+        string_value: aws.at(v, "StringValue").map(|x| x.as_str() ?? ""),
+        binary_value: aws.at(v, "BinaryValue").map(|x| aws.blob(x)),
+        string_list_values: ((aws.at(v, "StringListValues") ?? json.Null).as_list() ?? []).map(|x| x.as_str() ?? ""),
+        binary_list_values: ((aws.at(v, "BinaryListValues") ?? json.Null).as_list() ?? []).map(|x| aws.blob(x)),
+        data_type: (aws.at(v, "DataType") ?? json.Null).as_str() ?? "",
+    }
+}
+
+fn r_send_message_batch_result_entry(v: json.Value) -> SendMessageBatchResultEntry {
+    SendMessageBatchResultEntry {
+        id: (aws.at(v, "Id") ?? json.Null).as_str() ?? "",
+        message_id: (aws.at(v, "MessageId") ?? json.Null).as_str() ?? "",
+        md5_of_message_body: (aws.at(v, "MD5OfMessageBody") ?? json.Null).as_str() ?? "",
+        md5_of_message_attributes: aws.at(v, "MD5OfMessageAttributes").map(|x| x.as_str() ?? ""),
+        md5_of_message_system_attributes: aws.at(v, "MD5OfMessageSystemAttributes").map(|x| x.as_str() ?? ""),
+        sequence_number: aws.at(v, "SequenceNumber").map(|x| x.as_str() ?? ""),
+    }
+}

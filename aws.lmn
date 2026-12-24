@@ -1,0 +1,695 @@
+// What every service of AWS needs: a region, keys, signatures, and another
+// try when a server is busy. The services are the other modules of this
+// package, written by gen.lmn from the definitions that AWS publishes.
+//
+//     let c = aws.from_env(root.net, root.fs, root.env, root.clock, root.rand)?
+//     s3.put_object(c, "my-files", "a.txt", "Hello".to_bytes())?
+use base64
+use hash
+use hex
+use http
+use json
+use path
+use secret
+use text
+use time
+use url
+use uuid
+use xml
+
+pub struct Client {
+    pub region: Str,
+    // the address of a server that is not Amazon's, or empty
+    pub at: Str,
+    pub keys: Source,
+    clock: Clock,
+    rand: Rand,
+    ask: fn(Str, Str, List[http.Header], Str, Int[ms]) -> Result[http.Response, IoError],
+    // for one try, answer included
+    pub lasts: Int[ms],
+    pub tries: Int,
+}
+
+// The keys that requests are signed with.
+pub struct Keys {
+    pub id: Str,
+    pub hidden: secret.Secret[Str],
+    // only keys that end have one
+    pub token: Option[secret.Secret[Str]],
+    pub ends: Option[Int[ms]],
+}
+
+// Where the keys come from. It is asked before every request, and keeps
+// what it was given while that is good.
+pub type Source = fn() -> Result[Keys, IoError]
+
+// An answer of a service that is a refusal.
+pub struct Refused {
+    // what was asked, such as `s3 PutObject`
+    pub what: Str,
+    pub status: Int,
+    // `NoSuchKey`, `ConditionalCheckFailedException`: what a program matches
+    pub code: Str,
+    pub why: Str,
+    // what the support of AWS asks for
+    pub request_id: Str,
+}
+
+pub fn message(self: Refused) -> Str {
+    let id = if self.request_id == "" { "" } else { " (request {self.request_id})" }
+    "{self.what}: {self.status} {self.code}{if self.why == "" { "" } else { ": " + self.why }}{id}"
+}
+
+pub type Failure = Refused | IoError
+
+// ---------- a client ----------
+
+// A client for `region` with the keys of `source`. `at` is the address of
+// a server that is not Amazon's and takes the same requests, such as
+// `http://minio.storage.svc:9000`. Copies share their connections, and
+// tasks may use one at once.
+pub fn client(net: Net, clock: Clock, rand: Rand, region: Str, source: Source, at: Str = "") -> Result[Client, IoError] {
+    if region == "" || !region.bytes().all(|b| text.is_alpha(b) || text.is_digit(b) || b == 45) {
+        return Err(Failed("aws: `{region}` is not a region"))
+    }
+    let c = http.client(net)
+    Ok(Client {
+        region,
+        at: base(at)?,
+        keys: source,
+        clock,
+        rand,
+        ask: |method, to, headers, body, lasts| time.within(clock, lasts, || c.request(method, to, headers, body)),
+        lasts: 1min,
+        tries: 3,
+    })
+}
+
+fn base(at: Str) -> Result[Str, IoError] {
+    if at == "" {
+        return Ok("")
+    }
+    match url.parse(at) {
+        Ok(u) if ["http", "https"].contains(u.scheme) && u.host != "" && ["", "/"].contains(u.path) && !at.contains("?") && !at.contains("#") && !at.contains("@") => Ok(if at.ends_with("/") { at.slice(0, at.len() - 1) } else { at }),
+        _ => Err(Failed("aws: an address is like `https://s3.example.com`, not `{at}`")),
+    }
+}
+
+// A client from the variables that the other tools of AWS read: the region
+// in AWS_REGION (or AWS_DEFAULT_REGION), another server in AWS_ENDPOINT_URL,
+// and the keys from the first of these that is there:
+//
+//   AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN
+//   AWS_ROLE_ARN, AWS_WEB_IDENTITY_TOKEN_FILE      a role on EKS (IRSA)
+//   AWS_CONTAINER_CREDENTIALS_FULL_URI, _RELATIVE_URI     EKS Pod Identity, ECS
+//
+// `fs` is the directory with the token that a role on EKS has.
+pub fn from_env(net: Net, fs: Fs, env: Env, clock: Clock, rand: Rand) -> Result[Client, IoError] {
+    let of = |name: Str| match env.get(name) {
+        Some("") => None,
+        v => v,
+    }
+    let Some(region) = of("AWS_REGION").or(of("AWS_DEFAULT_REGION")) else {
+        return Err(Failed("aws: AWS_REGION is not set"))
+    }
+    let token = |file: Str| || fs.read(path.base(file)).map(|s| s.trim()).map_error(|e| Failed("aws: the token in {file}: {e.message()}"))
+    let source = if let Some(id) = of("AWS_ACCESS_KEY_ID") && let Some(given) = of("AWS_SECRET_ACCESS_KEY") {
+        keys(id, given, of("AWS_SESSION_TOKEN") ?? "")
+    } else if let Some(role) = of("AWS_ROLE_ARN") && let Some(file) = of("AWS_WEB_IDENTITY_TOKEN_FILE") {
+        web_identity(net, clock, region, role, of("AWS_ROLE_SESSION_NAME") ?? "limen", token(file), of("AWS_ENDPOINT_URL_STS") ?? "")
+    } else if let Some(at) = of("AWS_CONTAINER_CREDENTIALS_FULL_URI").or(of("AWS_CONTAINER_CREDENTIALS_RELATIVE_URI").map(|p| "http://169.254.170.2" + p)) {
+        container(net, clock, at, match of("AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE") {
+            Some(file) => token(file),
+            None => || Ok(of("AWS_CONTAINER_AUTHORIZATION_TOKEN") ?? ""),
+        })
+    } else {
+        return Err(Failed("aws: no keys: AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY are not set, and neither is a role"))
+    }
+    client(net, clock, rand, region, source, of("AWS_ENDPOINT_URL") ?? "")
+}
+
+// ---------- keys ----------
+
+pub fn keys(id: Str, given: Str, token: Str = "") -> Source {
+    let k = Keys { id, hidden: secret.hide(given), token: if token == "" { None } else { Some(secret.hide(token)) }, ends: None }
+    || Ok(k)
+}
+
+// The keys of `role`, for who has a token from another place that the role
+// trusts, such as the cluster this program runs in. `token` is asked again
+// for new keys, since the kubelet changes it.
+pub fn web_identity(net: Net, clock: Clock, region: Str, role: Str, session: Str, token: fn() -> Result[Str, IoError], at: Str = "") -> Source {
+    let to = if at == "" { host_of("sts", region) } else { at }
+    kept(clock, || {
+        let body = url.build_query([
+            ("Action", "AssumeRoleWithWebIdentity"),
+            ("Version", "2011-06-15"),
+            ("RoleArn", role),
+            ("RoleSessionName", session),
+            ("WebIdentityToken", token()?),
+        ])
+        let r = given(clock, || http.request(net, "POST", to + "/", [http.Header { name: "Content-Type", value: "application/x-www-form-urlencoded" }], body))?
+        if r.status != 200 {
+            return Err(Failed("aws: the role {role}: {refusal("sts AssumeRoleWithWebIdentity", r).message()}"))
+        }
+        let found = (xml.parse(r.body) ?? xml.nothing()).child("AssumeRoleWithWebIdentityResult").flat_map(|x| x.child("Credentials")) ?? xml.nothing()
+        made(|name| found.child(name).map(|c| c.text), "SessionToken")
+    })
+}
+
+// The keys that an agent beside this program gives out, on EKS (Pod
+// Identity) and on ECS.
+pub fn container(net: Net, clock: Clock, at: Str, token: fn() -> Result[Str, IoError]) -> Source {
+    kept(clock, || {
+        let t = token()?
+        let r = given(clock, || http.request(net, "GET", at, if t == "" { [] } else { [http.Header { name: "Authorization", value: t }] }))?
+        if r.status != 200 {
+            return Err(Failed("aws: the keys at {at}: {r.status}"))
+        }
+        let v = json.parse(r.body) ?? json.Null
+        made(|name| str(v, name), "Token")
+    })
+}
+
+// Up to three times, as for any request.
+fn given(clock: Clock, f: fn() -> Result[http.Response, IoError]) -> Result[http.Response, IoError] {
+    let mut wait = 200ms
+    for _ in 0..<2 {
+        match time.within(clock, 5s, f) {
+            Ok(r) if r.status < 500 && r.status != 429 => { return Ok(r) },
+            Err(Denied(m)) => { return Err(Denied(m)) },
+            _ => (),
+        }
+        clock.sleep(wait)
+        wait = wait * 3
+    }
+    time.within(clock, 5s, f)
+}
+
+fn made(of: fn(Str) -> Option[Str], token: Str) -> Result[Keys, IoError] {
+    let Some(id) = of("AccessKeyId") else {
+        return Err(Failed("aws: an answer without keys"))
+    }
+    let Some(hidden) = of("SecretAccessKey") else {
+        return Err(Failed("aws: an answer without keys"))
+    }
+    let ends = match time.parse_iso(of("Expiration") ?? "") {
+        Ok(t) => Some(t),
+        Err(_) => { return Err(Failed("aws: keys that do not say when they end")) },
+    }
+    Ok(Keys { id, hidden: secret.hide(hidden), token: of(token).map(|t| secret.hide(t)), ends })
+}
+
+// Keys that end, asked for again five minutes before that. If that fails
+// they are still used until they end.
+fn kept(clock: Clock, ask: Source) -> Source {
+    let last: Shared[Option[Keys]] = shared(None)
+    || {
+        let now = clock.now_ms()
+        let left = |k: Keys| (k.ends ?? now) - now
+        if let Some(k) = last.get() && left(k) > 5min {
+            return Ok(k)
+        }
+        match ask() {
+            Ok(k) => {
+                last.set(Some(k))
+                Ok(k)
+            },
+            Err(e) => match last.get() {
+                Some(k) if left(k) > 10s => Ok(k),
+                _ => Err(e),
+            },
+        }
+    }
+}
+
+fn or[T](self: Option[T], other: Option[T]) -> Option[T] {
+    if self.is_some() { self } else { other }
+}
+
+// ---------- requests ----------
+
+// What a generated function asks.
+pub struct Call {
+    // the name in signatures (`ses`) and the one in addresses (`email`)
+    pub service: Str,
+    pub host: Str,
+    pub action: Str,
+    pub method: Str,
+    // encoded
+    pub path: Str,
+    pub query: List[(Str, Str)],
+    pub headers: List[(Str, Str)],
+    pub body: Bytes,
+    // S3 has the bucket in the name of the host
+    pub bucket: Str,
+    // the answer is XML and not a file: then it can be a refusal with 200
+    pub whole: Bool,
+}
+
+pub fn call(service: Str, host: Str, action: Str, method: Str = "POST", path: Str = "/") -> Call {
+    Call { service, host, action, method, path, query: [], headers: [], body: bytes([]), bucket: "", whole: false }
+}
+
+// `https://sqs.eu-west-1.amazonaws.com`
+fn host_of(host: Str, region: Str) -> Str {
+    "https://{host}.{region}.amazonaws.com{if region.starts_with("cn-") { ".cn" } else { "" }}"
+}
+
+fn place(self: Client, c: Call) -> Str {
+    let at = if self.at == "" { host_of(c.host, self.region) } else { self.at }
+    if c.bucket == "" {
+        at + c.path
+    } else if self.at != "" || c.bucket.contains(".") {
+        // a certificate for `*.s3...` has no name with one more dot
+        "{at}/{url.encode(c.bucket)}{if c.path == "/" { "" } else { c.path }}"
+    } else {
+        "https://{c.bucket}.{at.slice(8, at.len())}{c.path}"
+    }
+}
+
+// Sends `c`, signed, up to `tries` times while the server is busy or cannot
+// be reached.
+pub fn send(self: Client, c: Call) -> Result[http.Response, Failure] {
+    let what = "{c.service} {c.action}"
+    if c.bucket != "" && !named(c.bucket) {
+        return Err(Failed("aws: a bucket cannot be named `{c.bucket}`"))
+    }
+    let to = self.place(c)
+    let query = canonical(c.query)
+    let full = if query == "" { to } else { "{to}?{query}" }
+    let body = c.body.to_str()
+    let mut n = 0
+    while true {
+        n = n + 1
+        let headers = self.signed((self.keys)()?, stamp(self.clock.now_ms()), c, to, query)
+        let end: Failure = match (self.ask)(c.method, full, headers, body, self.lasts) {
+            Ok(r) if r.status < 300 && !(c.whole && failed(r.body)) => { return Ok(r) },
+            Ok(r) => {
+                let e = refusal(what, r)
+                if !again(e) {
+                    return Err(e)
+                }
+                e
+            },
+            Err(Failed(m)) => {
+                let e = Failed("{what}: {m}")
+                if m.starts_with("timed out") {
+                    return Err(e)
+                }
+                e
+            },
+            Err(e) => { return Err(e) },
+        }
+        if n >= self.tries {
+            return Err(end)
+        }
+        // some time up to 100 ms, 200 ms, 400 ms: not all at once
+        self.clock.sleep(self.rand.int(10, 100 << (n - 1).min(6)).with_unit(ms))
+    }
+    Err(Failed("aws: no try"))
+}
+
+fn again(e: Refused) -> Bool {
+    e.status >= 500 && e.status != 501 || e.status == 200 || e.status == 429 || ["ThrottlingException", "Throttling", "ThrottledException", "RequestThrottled", "RequestThrottledException", "TooManyRequestsException", "ProvisionedThroughputExceededException", "TransactionInProgressException", "RequestLimitExceeded", "BandwidthLimitExceeded", "LimitExceededException", "SlowDown", "PriorRequestNotComplete", "RequestTimeout", "RequestTimeoutException", "EC2ThrottledException"].contains(e.code)
+}
+
+// Whether an answer with 200 is a refusal: S3 begins to answer before a copy
+// is done.
+fn failed(body: Str) -> Bool {
+    let head = body.slice(0, body.len().min(200))
+    head.starts_with("<Error>") || head.starts_with("<?xml") && head.contains("<Error>")
+}
+
+fn refusal(what: Str, r: http.Response) -> Refused {
+    let id = r.header("x-amzn-requestid").or(r.header("x-amz-request-id")) ?? ""
+    let (code, why, id) = if r.body.trim().starts_with("<") {
+        let x = xml.parse(r.body) ?? xml.nothing()
+        // S3 has `Error` at the root, the others in an `ErrorResponse`
+        let e = x.child("Error") ?? x
+        let of = |name: Str| e.child(name).map(|c| c.text) ?? ""
+        (of("Code"), of("Message"), if id == "" { x.child("RequestId").map(|c| c.text) ?? "" } else { id })
+    } else {
+        let v = json.parse(r.body) ?? json.Null
+        // `Sender;Code` where a service had XML before
+        let old = (r.header("x-amzn-query-error") ?? "").split(";")
+        let code = r.header("x-amzn-errortype").or(str(v, "__type")).or(str(v, "code")) ?? ""
+        // `com.amazonaws.sqs#Code:http://...`
+        let parts = code.split(":")[0].split("#")
+        (if parts[parts.len() - 1] == "" { old[0] } else { parts[parts.len() - 1] }, str(v, "message").or(str(v, "Message")) ?? "", id)
+    }
+    let why = match r.header("x-amz-bucket-region") {
+        Some(region) if r.status == 301 || code == "AuthorizationHeaderMalformed" => "the bucket is in {region}. {why}",
+        _ => why,
+    }
+    Refused { what, status: r.status, code: if code == "" { http.reason(r.status).replace(" ", "") } else { code }, why, request_id: id }
+}
+
+// ---------- signatures (AWS Signature Version 4) ----------
+
+fn signed(self: Client, k: Keys, now: Str, c: Call, to: Str, query: Str) -> List[http.Header] {
+    let sum = hash.sha256_hex(c.body)
+    let (host, path) = parted(to)
+    let mut all = c.headers.filter(|h| h.1 != "" || h.0.starts_with("x-amz-meta-")).map(|h| (h.0.to_lower(), one_line(h.1))) + [("host", host), ("x-amz-date", now)]
+    if c.service == "s3" {
+        all.push(("x-amz-content-sha256", sum))
+    }
+    if let Some(t) = k.token {
+        all.push(("x-amz-security-token", t.reveal()))
+    }
+    let all = all.sort_by(|h| h.0)
+    let names = all.map(|h| h.0).join(";")
+    // S3 takes the path as it is sent, and the others with its `%` encoded
+    let shown = if c.service == "s3" { path } else { url.encode_path(path) }
+    let whole = "{c.method}\n{shown}\n{query}\n{all.map(|h| "{h.0}:{h.1}\n").join("")}\n{names}\n{sum}"
+    let signature = sign(k, now, self.region, c.service, whole)
+    let sent = all.filter(|h| h.0 != "host").map(|h| http.Header { name: h.0, value: h.1 })
+    sent + [
+        // a file as it is, and not packed on the way
+        http.Header { name: "accept-encoding", value: "identity" },
+        http.Header { name: "authorization", value: "AWS4-HMAC-SHA256 Credential={k.id}/{scope(now, self.region, c.service)}, SignedHeaders={names}, Signature={signature}" },
+    ]
+}
+
+// An address that asks `c` for `lasts` with no key, for a browser: at most
+// seven days, and no longer than the keys last.
+pub fn link(self: Client, c: Call, lasts: Int[ms]) -> Result[Str, IoError] {
+    if c.bucket != "" && !named(c.bucket) {
+        return Err(Failed("aws: a bucket cannot be named `{c.bucket}`"))
+    }
+    let k = (self.keys)()?
+    Ok(self.link_at(k, stamp(self.clock.now_ms()), c, lasts))
+}
+
+fn link_at(self: Client, k: Keys, now: Str, c: Call, lasts: Int[ms]) -> Str {
+    let to = self.place(c)
+    let (host, path) = parted(to)
+    let headers = (c.headers.filter(|h| h.1 != "").map(|h| (h.0.to_lower(), one_line(h.1))) + [("host", host)]).sort_by(|h| h.0)
+    let names = headers.map(|h| h.0).join(";")
+    let token = match k.token {
+        Some(t) => [("X-Amz-Security-Token", t.reveal())],
+        None => [],
+    }
+    let query = canonical(c.query + token + [
+        ("X-Amz-Algorithm", "AWS4-HMAC-SHA256"),
+        ("X-Amz-Credential", "{k.id}/{scope(now, self.region, c.service)}"),
+        ("X-Amz-Date", now),
+        ("X-Amz-Expires", "{(lasts.value() / 1000).max(1).min(604_800)}"),
+        ("X-Amz-SignedHeaders", names),
+    ])
+    let whole = "{c.method}\n{path}\n{query}\n{headers.map(|h| "{h.0}:{h.1}\n").join("")}\n{names}\nUNSIGNED-PAYLOAD"
+    "{to}?{query}&X-Amz-Signature={sign(k, now, self.region, c.service, whole)}"
+}
+
+fn scope(now: Str, region: Str, service: Str) -> Str {
+    "{now.slice(0, 8)}/{region}/{service}/aws4_request"
+}
+
+fn sign(k: Keys, now: Str, region: Str, service: Str, whole: Str) -> Str {
+    let mut key = "AWS4{k.hidden.reveal()}".to_bytes()
+    for part in [now.slice(0, 8), region, service, "aws4_request"] {
+        key = hash.hmac_sha256(key, part.to_bytes())
+    }
+    hash.hmac_sha256_hex(key, "AWS4-HMAC-SHA256\n{now}\n{scope(now, region, service)}\n{hash.sha256_hex(whole.to_bytes())}".to_bytes())
+}
+
+// Sorted by the encoded name, then by the value.
+fn canonical(query: List[(Str, Str)]) -> Str {
+    query.map(|p| (url.encode(p.0), url.encode(p.1))).sort().map(|p| "{p.0}={p.1}").join("&")
+}
+
+// `20130524T000000Z`
+fn stamp(at: Int[ms]) -> Str {
+    time.iso(at).slice(0, 19).replace("-", "").replace(":", "") + "Z"
+}
+
+// The host, with its port unless the scheme means it, and the path.
+fn parted(to: Str) -> (Str, Str) {
+    let plain = to.split("://")
+    let parts = plain[1].split("/")
+    let port = if plain[0] == "https" { ":443" } else { ":80" }
+    let host = parts[0]
+    (if host.ends_with(port) { host.slice(0, host.len() - port.len()) } else { host }, "/" + parts.skip(1).join("/"))
+}
+
+fn one_line(s: Str) -> Str {
+    s.trim().split(" ").filter(|p| p != "").join(" ")
+}
+
+fn named(bucket: Str) -> Bool {
+    bucket.len() >= 3 && bucket.len() <= 255 && !bucket.contains("..") && !bucket.starts_with(".") && !bucket.ends_with(".") && bucket.bytes().all(|b| text.is_alpha(b) || text.is_digit(b) || [45, 46, 95].contains(b))
+}
+
+// ---------- what the generated modules use ----------
+
+pub fn str(v: json.Value, name: Str) -> Option[Str] {
+    v.get(name).flat_map(|x| x.as_str())
+}
+
+pub fn int(v: json.Value, name: Str) -> Option[Int] {
+    v.get(name).flat_map(|x| to_int(x))
+}
+
+pub fn to_int(v: json.Value) -> Option[Int] {
+    v.as_int()
+}
+
+pub fn float(v: json.Value, name: Str) -> Option[Float] {
+    v.get(name).flat_map(|x| x.as_num())
+}
+
+pub fn bool(v: json.Value, name: Str) -> Option[Bool] {
+    v.get(name).flat_map(|x| x.as_bool())
+}
+
+// null is as good as nothing
+pub fn at(v: json.Value, name: Str) -> Option[json.Value] {
+    match v.get(name) {
+        Some(json.Null) => None,
+        x => x,
+    }
+}
+
+pub fn list(v: json.Value, name: Str) -> List[json.Value] {
+    v.get(name).flat_map(|x| x.as_list()) ?? []
+}
+
+pub fn fields(v: json.Value) -> List[(Str, json.Value)] {
+    match v {
+        json.Obj(all) => all.map(|f| (f.key, f.value)),
+        _ => [],
+    }
+}
+
+pub fn blob(v: json.Value) -> Bytes {
+    base64.decode(v.as_str() ?? "") ?? bytes([])
+}
+
+pub fn from_blob(b: Bytes) -> json.Value {
+    json.Str(base64.encode(b))
+}
+
+// Seconds since 1970, with a fraction.
+pub fn when(v: json.Value) -> Int[ms] {
+    match v {
+        json.Str(s) => time.parse_iso(s) ?? 0ms,
+        _ => ((v.as_num() ?? 0.0) * 1000.0 + 0.5).to_int().with_unit(ms),
+    }
+}
+
+pub fn from_when(t: Int[ms]) -> json.Value {
+    if t.value() % 1000 == 0 { json.Int(t.value() / 1000) } else { json.Num(t.value().to_float() / 1000.0) }
+}
+
+pub fn iso(t: Int[ms]) -> Str {
+    time.iso(t)
+}
+
+pub fn from_iso(s: Str) -> Int[ms] {
+    time.parse_iso(s) ?? 0ms
+}
+
+// `Wed, 21 Oct 2015 07:28:00 GMT`
+pub fn http_date(t: Int[ms]) -> Str {
+    let p = time.parts(t)
+    let two = |n: Int| if n < 10 { "0{n}" } else { "{n}" }
+    "{time.weekday_name(p.weekday).slice(0, 3)}, {two(p.day)} {time.month_name(p.month).slice(0, 3)} {p.year} {two(p.hour)}:{two(p.minute)}:{two(p.second)} GMT"
+}
+
+pub fn from_http_date(s: Str) -> Option[Int[ms]] {
+    let p = s.split(" ")
+    if p.len() != 6 {
+        return time.parse_iso(s).ok()
+    }
+    let month = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].with_index().find(|m| m.1 == p[2])?
+    let m = month.0 + 1
+    time.parse_iso("{p[3]}-{if m < 10 { "0" } else { "" }}{m}-{p[1]}T{p[4]}Z").ok()
+}
+
+// One part of a path, and one that keeps its slashes.
+pub fn part(s: Str) -> Str {
+    url.encode(s)
+}
+
+pub fn parts(s: Str) -> Str {
+    url.encode_path(s)
+}
+
+pub fn form(pairs: List[(Str, Str)]) -> Bytes {
+    canonical(pairs).to_bytes()
+}
+
+pub fn escape(s: Str) -> Str {
+    xml.escape(s)
+}
+
+pub fn attr(name: Str, value: Str) -> Str {
+    " {name}=\"{xml.escape(value)}\""
+}
+
+pub fn element(name: Str, inside: Str, attrs: Str = "") -> Str {
+    "<{name}{attrs}>{inside}</{name}>"
+}
+
+pub fn base64(b: Bytes) -> Str {
+    base64.encode(b)
+}
+
+pub fn from_base64(s: Str) -> Bytes {
+    base64.decode(s) ?? bytes([])
+}
+
+pub fn from_date(s: Str) -> Int[ms] {
+    from_http_date(s) ?? 0ms
+}
+
+// The headers that begin with `prefix`, without it.
+pub fn prefixed(r: http.Response, prefix: Str) -> Map[Str, Str] {
+    map(r.headers.filter(|h| h.name.to_lower().starts_with(prefix)).map(|h| (h.name.slice(prefix.len(), h.name.len()).to_lower(), h.value)))
+}
+
+pub fn md5(b: Bytes) -> Str {
+    base64.encode(hash.md5(b))
+}
+
+// A token that makes asking twice the same as asking once.
+pub fn once(self: Client) -> Str {
+    uuid.v4(self.rand).to_str()
+}
+
+pub fn read_json(r: http.Response, what: Str) -> Result[json.Value, IoError] {
+    if r.body == "" {
+        return Ok(json.Null)
+    }
+    json.parse(r.body).map_error(|e| Failed("{what}: {e}"))
+}
+
+pub fn read_xml(r: http.Response, what: Str) -> Result[xml.Node, IoError] {
+    if r.body == "" {
+        return Ok(xml.nothing())
+    }
+    xml.parse(r.body).map_error(|e| Failed("{what}: {e}"))
+}
+
+// ---------- tests ----------
+
+fn example(clock: Clock, rand: Rand, ask: fn(Str, Str, List[http.Header], Str, Int[ms]) -> Result[http.Response, IoError], at: Str = "") -> Client {
+    Client { region: "us-east-1", at, keys: keys("AKIAIOSFODNN7EXAMPLE", "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"), clock, rand, ask, lasts: 1min, tries: 3 }
+}
+
+fn nobody(_: Str, _: Str, _: List[http.Header], _: Str, _: Int[ms]) -> Result[http.Response, IoError] {
+    Err(Failed("nobody"))
+}
+
+// These are what botocore makes of the same requests, and the third is the example in the documentation of S3.
+test "signatures" (clock: virtual Clock, rand: Rand) {
+    let now = "20130524T000000Z"
+    assert_eq(stamp(1_369_353_600_000ms), now)
+    let c = example(clock, rand, nobody)
+    let k = (c.keys)() ?? panic("no keys")
+    let put = { call("s3", "s3", "PutObject", "PUT", "/a/b-1.txt") with bucket: "examplebucket", body: "Hello".to_bytes() }
+    let sent = c.signed(k, now, put, c.place(put), "")
+    assert((http.find_header(sent, "authorization") ?? "").ends_with("Signature=4ce96e25e26259d0606f100feb3b547d9b68d87c9662f52754f384516d37cfb5"))
+    let list = { call("ses", "email", "ListContacts", "GET", "/v2/email/contact-lists/{part("a b/c")}/contacts") with query: [("Z", "1"), ("A", "x y/"), ("A", "b")], headers: [("X-Amz-Extra", "  a   b ")] }
+    let sent = c.signed({ k with token: Some(secret.hide("tok/en=")) }, now, list, c.place(list), canonical(list.query))
+    assert((http.find_header(sent, "authorization") ?? "").ends_with("SignedHeaders=host;x-amz-date;x-amz-extra;x-amz-security-token, Signature=73d5cf62b7f76c3746c6ae965d8273ce381ce227544fa4966dcee31c955b7be3"))
+    let old = "https://examplebucket.s3.amazonaws.com/test.txt"
+    let whole = "GET\n/test.txt\n{canonical([("X-Amz-Algorithm", "AWS4-HMAC-SHA256"), ("X-Amz-Credential", "{k.id}/{scope(now, "us-east-1", "s3")}"), ("X-Amz-Date", now), ("X-Amz-Expires", "86400"), ("X-Amz-SignedHeaders", "host")])}\nhost:{parted(old).0}\n\nhost\nUNSIGNED-PAYLOAD"
+    assert_eq(sign(k, now, "us-east-1", "s3", whole), "aeeed9bbccd4d02ee5c0109b86d86835f995330da4c265957d157751f604d404")
+    let near = { example(clock, rand, nobody, at: "http://localhost:9000") with region: "eu-west-1" }
+    let pdf = { call("s3", "s3", "GetObject", "GET", "/a/b.pdf") with bucket: "box", query: [("response-content-disposition", "attachment; filename*=UTF-8''M%C3%A4rz.pdf"), ("response-content-type", "application/pdf")] }
+    assert(near.link_at(k, now, pdf, 1min).ends_with("X-Amz-Signature=ea240886f0884d9d57e5df97edfc1d5f0667a2f48dc6e8c4866c28c02d7e96d6"))
+}
+
+test "where a request goes" (clock: virtual Clock, rand: Rand) {
+    let c = example(clock, rand, nobody)
+    let of = |bucket: Str| { call("s3", "s3", "x", path: "/k") with bucket }
+    assert_eq(c.place(of("box")), "https://box.s3.us-east-1.amazonaws.com/k")
+    assert_eq(c.place(of("my.box")), "https://s3.us-east-1.amazonaws.com/my.box/k")
+    assert_eq({ c with at: "http://minio:9000" }.place(of("box")), "http://minio:9000/box/k")
+    assert_eq({ c with region: "cn-north-1" }.place(call("ses", "email", "x")), "https://email.cn-north-1.amazonaws.com.cn/")
+    assert_eq(parted("https://a.example:443/x/y"), ("a.example", "/x/y"))
+    assert(c.send(of("a/b")).is_err())
+}
+
+// A server that answers these, one after the other, and how often it is asked.
+fn answers(clock: Clock, rand: Rand, all: List[(Int, Str)]) -> (Client, Shared[Int]) {
+    let asked = shared(0)
+    let c = example(clock, rand, |_, _, _, _, _| {
+        let n = asked.get()
+        asked.set(n + 1)
+        if all[n].0 == 0 { Err(Failed(all[n].1)) } else { Ok(http.text(all[n].0, all[n].1)) }
+    })
+    (c, asked)
+}
+
+test "a server that is busy is asked again" (clock: virtual Clock, rand: Rand) {
+    let q = call("sqs", "sqs", "SendMessage")
+    let (c, asked) = answers(clock, rand, [(503, ""), (0, "refused"), (200, "x")])
+    assert_eq(c.send(q).map(|r| r.body), Ok("x"))
+    let (c, asked2) = answers(clock, rand, [(400, "\{\"__type\":\"a.b#ThrottlingException\"}"), (500, ""), (429, "")])
+    assert_eq(c.send(q).map(|r| r.body).map_error(|e| e.message()), Err("sqs SendMessage: 429 TooManyRequests"))
+    let (c, asked3) = answers(clock, rand, [(0, "timed out after 60000 ms")])
+    assert_eq(c.send(q).map(|r| r.body).map_error(|e| e.message()), Err("sqs SendMessage: timed out after 60000 ms"))
+    // S3 says 200 and then that it failed
+    let (c, asked4) = answers(clock, rand, [(200, "<?xml version=\"1.0\"?>\n<Error><Code>InternalError</Code></Error>"), (200, "<CopyObjectResult/>")])
+    assert_eq(c.send({ q with whole: true }).map(|r| r.body), Ok("<CopyObjectResult/>"))
+    assert_eq((asked.get(), asked2.get(), asked3.get(), asked4.get()), (3, 3, 1, 2))
+}
+
+test "refusals" {
+    let of = |r: http.Response| {
+        let e = refusal("x Y", r)
+        (e.code, e.why, e.request_id)
+    }
+    assert_eq(of(http.text(404, "<?xml version=\"1.0\"?><Error><Code>NoSuchKey</Code><Message>No.</Message><RequestId>7</RequestId></Error>")), ("NoSuchKey", "No.", "7"))
+    assert_eq(of(http.text(403, "<ErrorResponse xmlns=\"x\"><Error><Type>Sender</Type><Code>AccessDenied</Code><Message>No.</Message></Error><RequestId>7</RequestId></ErrorResponse>")), ("AccessDenied", "No.", "7"))
+    assert_eq(of(http.text(400, "\{\"__type\":\"com.amazonaws.sqs#QueueDoesNotExist\",\"message\":\"No.\"}")), ("QueueDoesNotExist", "No.", ""))
+    assert_eq(of(http.respond(400, [http.Header { name: "x-amzn-ErrorType", value: "BadRequestException:http://x" }], "\{\"Message\":\"No.\"}")), ("BadRequestException", "No.", ""))
+    assert_eq(of(http.text(404, "")), ("NotFound", "", ""))
+}
+
+test "keys that end" (clock: virtual Clock) {
+    let asked = shared(0)
+    let source = kept(clock, || {
+        let n = asked.get() + 1
+        asked.set(n)
+        if n == 2 {
+            return Err(Failed("no"))
+        }
+        Ok(Keys { id: "k{n}", hidden: secret.hide("s"), token: None, ends: Some(clock.now_ms() + 1h) })
+    })
+    let id = || source().map(|k| k.id)
+    assert_eq((id(), id(), asked.get()), (Ok("k1"), Ok("k1"), 1))
+    clock.sleep(56min)
+    // refused, but these are still good
+    assert_eq((id(), asked.get()), (Ok("k1"), 2))
+    assert_eq((id(), asked.get()), (Ok("k3"), 3))
+}
+
+test "dates" {
+    assert_eq(http_date(1_445_412_480_000ms), "Wed, 21 Oct 2015 07:28:00 GMT")
+    assert_eq(from_http_date("Wed, 21 Oct 2015 07:28:00 GMT"), Some(1_445_412_480_000ms))
+    assert_eq(from_http_date("soon"), None)
+    assert_eq((when(json.Num(1.5)), when(json.Int(2)), from_when(1500ms), from_when(2s)), (1500ms, 2s, json.Num(1.5), json.Int(2)))
+}

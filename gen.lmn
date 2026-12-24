@@ -1,0 +1,856 @@
+// Writes the module of a service from the definition that AWS publishes, a
+// Smithy model of https://github.com/aws/api-models-aws:
+//
+//     limen run gen.lmn --grant fs=. -- MODEL.json [--link Op,Op] > s3.lmn
+//
+// `--link` names the operations that get an address for a browser too.
+//
+//   operation   a function: what it must be given, then the rest by name
+//   structure   a struct; a member that need not be there is an `Option`,
+//               and a list or a map is empty then. One that is sent has a
+//               function that makes it, such as `tag` for `Tag`
+//   union       an enum, with `Other` for what this version does not know
+//   enum        Str, with its values in the comment
+//   timestamp   Int[ms]
+//   blob        Bytes
+//   sensitive   secret.Secret, which does not print
+use json
+
+struct Gen {
+    shapes: Map[Str, json.Value],
+    // `json`, `rest-json`, `rest-xml` or `query`
+    protocol: Str,
+    // the name in signatures and in addresses
+    service: Str,
+    host: Str,
+    target: Str,
+    version: Str,
+    space: Str,
+    links: List[Str],
+}
+
+fn main(root: Root) -> Result[(), Str] {
+    let args = root.args()
+    if args.is_empty() {
+        return Err("give the file of a model")
+    }
+    let text = root.fs.read(args[0]).map_error(|e| e.message())?
+    let links = match args.with_index().find(|a| a.1 == "--link") {
+        Some(a) if a.0 + 1 < args.len() => args[a.0 + 1].split(","),
+        _ => [],
+    }
+    root.stdout.write(generate(text, links)?)
+    Ok(())
+}
+
+pub fn generate(text: Str, links: List[Str]) -> Result[Str, Str] {
+    let v = json.parse(text)?
+    let shapes = map(pairs(v.get("shapes") ?? json.Null).map(|p| (p.0, p.1)))
+    let Some(service) = shapes.entries().find(|e| kind(e.1) == "service") else {
+        return Err("there is no service in the model")
+    }
+    let (id, s) = service
+    let has = |name: Str| trait_of(s, name).is_some()
+    let protocol = if has("aws.protocols#awsJson1_0") {
+        "json-1.0"
+    } else if has("aws.protocols#awsJson1_1") {
+        "json-1.1"
+    } else if has("aws.protocols#restJson1") {
+        "rest-json"
+    } else if has("aws.protocols#restXml") {
+        "rest-xml"
+    } else if has("aws.protocols#awsQuery") {
+        "query"
+    } else {
+        return Err("a protocol that is not known")
+    }
+    let about = trait_of(s, "aws.api#service") ?? json.Null
+    let signs = str(trait_of(s, "aws.auth#sigv4") ?? json.Null, "name")
+    let host = str(about, "endpointPrefix")
+    let g = Gen {
+        shapes,
+        protocol,
+        service: signs,
+        host: if host == "" { str(about, "arnNamespace") } else { host },
+        target: short(id),
+        version: str(s, "version"),
+        space: str(trait_of(s, "smithy.api#xmlNamespace") ?? json.Null, "uri"),
+        links,
+    }
+    Ok(g.module(str(about, "sdkId"), s))
+}
+
+// ---------- the model ----------
+
+fn str(v: json.Value, name: Str) -> Str {
+    v.get(name).flat_map(|x| x.as_str()) ?? ""
+}
+
+fn pairs(v: json.Value) -> List[(Str, json.Value)] {
+    match v {
+        json.Obj(all) => all.map(|f| (f.key, f.value)),
+        _ => [],
+    }
+}
+
+fn kind(v: json.Value) -> Str {
+    str(v, "type")
+}
+
+fn trait_of(v: json.Value, name: Str) -> Option[json.Value] {
+    v.get("traits").flat_map(|t| t.get(name))
+}
+
+fn has(v: json.Value, name: Str) -> Bool {
+    trait_of(v, "smithy.api#" + name).is_some()
+}
+
+fn said(v: json.Value, name: Str) -> Option[Str] {
+    trait_of(v, "smithy.api#" + name).flat_map(|t| t.as_str())
+}
+
+fn short(id: Str) -> Str {
+    let parts = id.split("#")
+    parts[parts.len() - 1]
+}
+
+struct Member {
+    name: Str,
+    target: Str,
+    required: Bool,
+    v: json.Value,
+}
+
+fn shape(self: Gen, id: Str) -> json.Value {
+    self.shapes.get(id) ?? json.Obj([json.field("type", json.Str(match id.replace("smithy.api#", "") {
+        "String" => "string",
+        "Boolean" | "PrimitiveBoolean" => "boolean",
+        "Integer" | "PrimitiveInteger" | "Long" | "PrimitiveLong" | "Short" | "Byte" => "integer",
+        "Float" | "Double" => "double",
+        "Timestamp" => "timestamp",
+        "Blob" => "blob",
+        "Document" => "document",
+        _ => "structure",
+    }))])
+}
+
+fn members(self: Gen, id: Str) -> List[Member] {
+    pairs(self.shape(id).get("members") ?? json.Null).map(|p| Member { name: p.0, target: str(p.1, "target"), required: has(p.1, "required") || self.file(str(p.1, "target")), v: p.1 })
+}
+
+// The content of a file, there even when it is empty.
+fn file(self: Gen, id: Str) -> Bool {
+    let s = self.shape(id)
+    kind(s) == "blob" && has(s, "streaming")
+}
+
+// The items of a list, or the keys (`key`) and values of a map.
+fn inner(self: Gen, id: Str, what: Str) -> Member {
+    let m = self.shape(id).get(what) ?? json.Null
+    Member { name: what, target: str(m, "target"), required: true, v: m }
+}
+
+fn sort(self: Gen, id: Str) -> Str {
+    match kind(self.shape(id)) {
+        "enum" => "string",
+        "intEnum" | "long" | "short" | "byte" => "integer",
+        "float" => "double",
+        "set" => "list",
+        k => k,
+    }
+}
+
+fn hidden(self: Gen, id: Str) -> Bool {
+    has(self.shape(id), "sensitive") && ["string", "blob"].contains(self.sort(id))
+}
+
+fn unit(id: Str) -> Bool {
+    id == "" || id == "smithy.api#Unit"
+}
+
+// What this does not write: streams of events, and hosts made of a member.
+fn skipped(self: Gen, op: json.Value) -> Bool {
+    let streams = |id: Str| !unit(id) && self.members(id).any(|m| self.sort(m.target) == "union" && has(self.shape(m.target), "streaming"))
+    has(op, "endpoint") || streams(str(op.get("input") ?? json.Null, "target")) || streams(str(op.get("output") ?? json.Null, "target"))
+}
+
+// The structures and unions that `from` leads to, and `from` itself.
+fn reached(self: Gen, from: List[Str]) -> List[Str] {
+    let mut seen: Map[Str, Bool] = map()
+    let mut next = from.filter(|id| !unit(id))
+    let mut out: List[Str] = []
+    while !next.is_empty() {
+        let mut more: List[Str] = []
+        for id in next {
+            if seen.get(id).is_some() {
+                continue
+            }
+            seen[id] = true
+            match self.sort(id) {
+                "structure" | "union" => {
+                    out.push(id)
+                    more = more + self.members(id).map(|m| m.target)
+                },
+                "list" => more.push(self.inner(id, "member").target),
+                "map" => more.push(self.inner(id, "value").target),
+                _ => (),
+            }
+        }
+        next = more
+    }
+    out
+}
+
+// ---------- names ----------
+
+fn type_name(id: Str) -> Str {
+    let n = short(id)
+    let n = n.slice(0, 1).to_upper() + n.slice(1, n.len())
+    match n {
+        "Str" | "Int" | "Float" | "Bool" | "Bytes" | "List" | "Map" | "Option" | "Result" | "Iter" | "Array" | "Root" | "Fs" | "Net" | "Listen" | "Env" | "Exec" | "Clock" | "Rand" | "Signals" | "Error" | "Chan" | "Shared" | "Atomic" | "Handle" | "Template" | "FileInfo" => n + "Item",
+        _ => n,
+    }
+}
+
+fn is_upper(c: Int) -> Bool {
+    c >= 65 && c <= 90
+}
+
+fn is_lower(c: Int) -> Bool {
+    c >= 97 && c <= 122
+}
+
+fn is_digit(c: Int) -> Bool {
+    c >= 48 && c <= 57
+}
+
+// `KMSMasterKeyID` is `kms_master_key_id`.
+fn snake(name: Str) -> Str {
+    let b = name.replace("ETag", "Etag").bytes()
+    let mut out = ""
+    for i in 0..<b.len() {
+        let c = b[i]
+        if is_upper(c) {
+            let prev = if i > 0 { b[i - 1] } else { 0 }
+            let next = if i + 1 < b.len() { b[i + 1] } else { 0 }
+            // not in the plural `IDs`
+            let plural = next == 115 && (i + 2 == b.len() || is_upper(b[i + 2]))
+            if i > 0 && (is_lower(prev) || is_digit(prev) || is_upper(prev) && is_lower(next) && !plural) && !out.ends_with("_") {
+                out = out + "_"
+            }
+            out = out + (c + 32).to_char()
+        } else if is_lower(c) || is_digit(c) {
+            out = out + c.to_char()
+        } else if out != "" && !out.ends_with("_") {
+            out = out + "_"
+        }
+    }
+    match out {
+        "fn" | "let" | "mut" | "if" | "else" | "match" | "for" | "in" | "while" | "return" | "struct" | "enum" | "true" | "false" | "group" | "break" | "continue" | "pub" | "use" | "interface" | "dyn" | "select" | "defer" | "errdefer" | "yield" | "self" | "test" | "type" | "where" => out + "_",
+        _ => out,
+    }
+}
+
+fn quote(s: Str) -> Str {
+    "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\{", "\\\{").replace("\n", "\\n") + "\""
+}
+
+// ---------- types ----------
+
+fn base(self: Gen, id: Str) -> Str {
+    let t = match self.sort(id) {
+        "string" => "Str",
+        "boolean" => "Bool",
+        "integer" => "Int",
+        "double" => "Float",
+        "timestamp" => "Int[ms]",
+        "blob" => "Bytes",
+        "list" => "List[{self.base(self.inner(id, "member").target)}]",
+        "map" => "Map[Str, {self.base(self.inner(id, "value").target)}]",
+        "structure" | "union" => type_name(id),
+        _ => "json.Value",
+    }
+    if self.hidden(id) { "secret.Secret[{t}]" } else { t }
+}
+
+fn many(self: Gen, id: Str) -> Bool {
+    ["list", "map"].contains(self.sort(id))
+}
+
+fn field_type(self: Gen, m: Member) -> Str {
+    if m.required || self.many(m.target) { self.base(m.target) } else { "Option[{self.base(m.target)}]" }
+}
+
+fn comment(v: json.Value, more: Str = "") -> Str {
+    let mut t = said(v, "documentation") ?? ""
+    // the first sentence, without its marks
+    let mut out = ""
+    let mut inside = false
+    for c in t.replace("</p>", ". ").replace("\n", " ").chars() {
+        if c == "<" {
+            inside = true
+        } else if c == ">" {
+            inside = false
+        } else if !inside {
+            out = out + c
+        }
+    }
+    let words = out.replace("&quot;", "\"").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&").split(" ").filter(|w| w != "" && w != ".")
+    let mut lines: List[Str] = []
+    let mut line = ""
+    for w in words {
+        if line.len() + w.len() > 76 {
+            lines.push(line)
+            line = ""
+        }
+        line = if line == "" { w } else { "{line} {w}" }
+        if w.ends_with(".") && !["e.g.", "i.e.", "vs.", "etc."].contains(w) {
+            break
+        }
+    }
+    let all = lines + [line.replace("..", "."), more]
+    all.filter(|l| l != "").map(|l| "// {l}\n").join("")
+}
+
+fn values(self: Gen, id: Str) -> Str {
+    let s = self.shape(id)
+    if kind(s) != "enum" {
+        return ""
+    }
+    let all = pairs(s.get("members") ?? json.Null).map(|p| trait_of(p.1, "smithy.api#enumValue").flat_map(|x| x.as_str()) ?? p.0)
+    // some have hundreds
+    if all.len() > 12 { "{all.take(12).join(", ")}, ..." } else { all.join(", ") }
+}
+
+fn declare(self: Gen, id: Str) -> Str {
+    let about = comment(self.shape(id))
+    if self.sort(id) == "union" {
+        let vs = self.members(id).map(|m| "    {variant(m.name)}({self.base(m.target)}),\n").join("")
+        return "{about}pub enum {type_name(id)} \{\n{vs}    // one that this version does not know, by its name\n    Other(Str),\n}\n\n"
+    }
+    let ms = self.members(id)
+    let fields = ms.map(|m| {
+        let vs = self.values(m.target)
+        "{if vs == "" { "" } else { "    // {vs}\n" }}    pub {snake(m.name)}: {self.field_type(m)},\n"
+    }).join("")
+    "{about}pub struct {type_name(id)} \{\n{fields}}\n\n"
+}
+
+// The function that makes one, with what need not be there left out.
+fn maker(self: Gen, id: Str, ops: List[Str]) -> Str {
+    if self.sort(id) == "union" {
+        return ""
+    }
+    let n = snake(short(id))
+    let n = if ops.contains(n) { n + "_" } else { n }
+    let all = self.members(id)
+    let ms = all.filter(|m| m.required) + all.filter(|m| !m.required)
+    let fields = all.map(|m| if self.sort(m.target) == "map" { "{snake(m.name)}: map({snake(m.name)})" } else { snake(m.name) }).join(", ")
+    "pub fn {n}({self.args(ms).join(", ")}) -> {type_name(id)} \{\n    {type_name(id)} \{ {fields} }\n}\n\n"
+}
+
+// What a function is given: what it must have, then the rest by name.
+fn args(self: Gen, ms: List[Member]) -> List[Str] {
+    ms.map(|m| {
+        let t = self.base(m.target)
+        let n = snake(m.name)
+        // the default of an argument is a constant, and a map is none
+        if self.sort(m.target) == "map" {
+            let v = self.base(self.inner(m.target, "value").target)
+            "{n}: List[(Str, {v})]{if m.required { "" } else { " = []" }}"
+        } else if m.required {
+            "{n}: {t}"
+        } else if self.many(m.target) {
+            "{n}: {t} = []"
+        } else {
+            "{n}: Option[{t}] = None"
+        }
+    })
+}
+
+fn variant(name: Str) -> Str {
+    if name == "Other" { "Other_" } else { name.slice(0, 1).to_upper() + name.slice(1, name.len()) }
+}
+
+// ---------- JSON ----------
+
+fn json_name(m: Member) -> Str {
+    said(m.v, "jsonName") ?? m.name
+}
+
+fn json_out(self: Gen, id: Str, e: Str) -> Str {
+    let e = if self.hidden(id) { "{e}.reveal()" } else { e }
+    match self.sort(id) {
+        "string" => "json.Str({e})",
+        "boolean" => "json.Bool({e})",
+        "integer" => "json.Int({e})",
+        "double" => "json.Num({e})",
+        "timestamp" => if said(self.shape(id), "timestampFormat") == Some("date-time") { "json.Str(aws.iso({e}))" } else { "aws.from_when({e})" },
+        "blob" => "aws.from_blob({e})",
+        "list" => "json.Arr({e}.map(|x| {self.json_out(self.inner(id, "member").target, "x")}))",
+        "map" => "json.Obj({e}.entries().map(|x| json.field(x.0, {self.json_out(self.inner(id, "value").target, "x.1")})))",
+        "structure" | "union" => "w_{snake(short(id))}({e})",
+        _ => e,
+    }
+}
+
+fn json_in(self: Gen, id: Str, e: Str) -> Str {
+    let r = match self.sort(id) {
+        "string" => "{e}.as_str() ?? \"\"",
+        "boolean" => "{e}.as_bool() ?? false",
+        "integer" => "{e}.as_int() ?? 0",
+        "double" => "{e}.as_num() ?? 0.0",
+        "timestamp" => "aws.when({e})",
+        "blob" => "aws.blob({e})",
+        "list" => "({e}.as_list() ?? []).map(|x| {self.json_in(self.inner(id, "member").target, "x")})",
+        "map" => "map(aws.fields({e}).map(|x| (x.0, {self.json_in(self.inner(id, "value").target, "x.1")})))",
+        "structure" | "union" => "r_{snake(short(id))}({e})",
+        _ => e,
+    }
+    if self.hidden(id) { "secret.hide({r})" } else { r }
+}
+
+// The value of a field, from the JSON `v`.
+fn json_field(self: Gen, m: Member) -> Str {
+    let key = quote(json_name(m))
+    if self.many(m.target) || m.required {
+        self.json_in(m.target, "(aws.at(v, {key}) ?? json.Null)")
+    } else {
+        "aws.at(v, {key}).map(|x| {self.json_in(m.target, "x")})"
+    }
+}
+
+// The lines that put `e`, a field or an argument, into the object `o`.
+fn json_put(self: Gen, m: Member, e: Str) -> Str {
+    let key = quote(json_name(m))
+    if m.required {
+        "    o.push(json.field({key}, {self.json_out(m.target, e)}))\n"
+    } else if self.many(m.target) {
+        "    if !{e}.is_empty() \{\n        o.push(json.field({key}, {self.json_out(m.target, e)}))\n    }\n"
+    } else {
+        "    if let Some(x) = {e} \{\n        o.push(json.field({key}, {self.json_out(m.target, "x")}))\n    }\n"
+    }
+}
+
+fn json_writer(self: Gen, id: Str) -> Str {
+    let n = snake(short(id))
+    if self.sort(id) == "union" {
+        let arms = self.members(id).map(|m| "        {type_name(id)}.{variant(m.name)}(x) => json.Obj([json.field({quote(json_name(m))}, {self.json_out(m.target, "x")})]),\n").join("")
+        return "fn w_{n}(v: {type_name(id)}) -> json.Value \{\n    match v \{\n{arms}        {type_name(id)}.Other(_) => json.Null,\n    }\n}\n\n"
+    }
+    let ms = self.members(id)
+    if ms.is_empty() {
+        return "fn w_{n}(_: {type_name(id)}) -> json.Value \{\n    json.Obj([])\n}\n\n"
+    }
+    "fn w_{n}(v: {type_name(id)}) -> json.Value \{\n    let mut o: List[json.Field] = []\n{ms.map(|m| self.json_put(m, "v.{snake(m.name)}")).join("")}    json.Obj(o)\n}\n\n"
+}
+
+fn json_reader(self: Gen, id: Str) -> Str {
+    let n = snake(short(id))
+    if self.sort(id) == "union" {
+        let arms = self.members(id).map(|m| "    if let Some(x) = aws.at(v, {quote(json_name(m))}) \{\n        return {type_name(id)}.{variant(m.name)}({self.json_in(m.target, "x")})\n    }\n").join("")
+        return "fn r_{n}(v: json.Value) -> {type_name(id)} \{\n{arms}    let all = aws.fields(v)\n    {type_name(id)}.Other(if all.is_empty() \{ \"\" } else \{ all[0].0 })\n}\n\n"
+    }
+    let ms = self.members(id)
+    let v = if ms.is_empty() { "_" } else { "v" }
+    "fn r_{n}({v}: json.Value) -> {type_name(id)} \{\n    {type_name(id)} \{\n{ms.map(|m| "        {snake(m.name)}: {self.json_field(m)},\n").join("")}    }\n}\n\n"
+}
+
+// ---------- XML ----------
+
+fn xml_name(m: Member) -> Str {
+    said(m.v, "xmlName") ?? m.name
+}
+
+// A scalar as text.
+fn text_out(self: Gen, id: Str, e: Str, m: json.Value, header: Bool) -> Str {
+    let e = if self.hidden(id) { "{e}.reveal()" } else { e }
+    match self.sort(id) {
+        "string" => e,
+        "timestamp" => {
+            let how = said(m, "timestampFormat") ?? (said(self.shape(id), "timestampFormat") ?? (if header { "http-date" } else { "date-time" }))
+            match how {
+                "http-date" => "aws.http_date({e})",
+                "epoch-seconds" => "\"\{{e}.value() / 1000}\"",
+                _ => "aws.iso({e})",
+            }
+        },
+        "blob" => "aws.base64({e})",
+        _ => "\"\{{e}}\"",
+    }
+}
+
+fn text_in(self: Gen, id: Str, e: Str) -> Str {
+    let r = match self.sort(id) {
+        "string" => e,
+        "boolean" => "{e} == \"true\"",
+        "integer" => "{e}.parse_int() ?? 0",
+        "double" => "{e}.parse_float() ?? 0.0",
+        "timestamp" => "aws.from_date({e})",
+        "blob" => "aws.from_base64({e})",
+        _ => panic("no text for {id}"),
+    }
+    if self.hidden(id) { "secret.hide({r})" } else { r }
+}
+
+// The element `name` of `e`.
+fn xml_out(self: Gen, id: Str, name: Str, e: Str, m: json.Value) -> Str {
+    match self.sort(id) {
+        "structure" => {
+            let attrs = self.members(id).filter(|m| has(m.v, "xmlAttribute"))
+            let more = attrs.map(|a| " + aws.attr({quote(xml_name(a))}, {self.text_out(a.target, "{e}.{snake(a.name)}", a.v, false)})").join("")
+            let space = trait_of(m, "smithy.api#xmlNamespace")
+            let spaced = match space {
+                Some(s) => " + aws.attr({quote("xmlns:" + str(s, "prefix"))}, {quote(str(s, "uri"))})",
+                None => "",
+            }
+            "aws.element({quote(name)}, w_{snake(short(id))}({e}), \"\"{spaced}{more})"
+        },
+        "union" => "aws.element({quote(name)}, w_{snake(short(id))}({e}))",
+        "list" => {
+            let item = self.inner(id, "member")
+            "aws.element({quote(name)}, {e}.map(|x| {self.xml_out(item.target, said(item.v, "xmlName") ?? "member", "x", item.v)}).join(\"\"))"
+        },
+        "map" => panic("a map in XML: {id}"),
+        _ => "aws.element({quote(name)}, aws.escape({self.text_out(id, e, m, false)}))",
+    }
+}
+
+fn xml_put(self: Gen, m: Member) -> Str {
+    let e = "v.{snake(m.name)}"
+    if self.sort(m.target) == "list" && has(m.v, "xmlFlattened") {
+        let item = self.inner(m.target, "member")
+        "    o = o + {e}.map(|x| {self.xml_out(item.target, xml_name(m), "x", item.v)}).join(\"\")\n"
+    } else if m.required {
+        "    o = o + {self.xml_out(m.target, xml_name(m), e, m.v)}\n"
+    } else if self.many(m.target) {
+        "    if !{e}.is_empty() \{\n        o = o + {self.xml_out(m.target, xml_name(m), e, m.v)}\n    }\n"
+    } else {
+        "    if let Some(x) = {e} \{\n        o = o + {self.xml_out(m.target, xml_name(m), "x", m.v)}\n    }\n"
+    }
+}
+
+fn xml_writer(self: Gen, id: Str) -> Str {
+    let n = snake(short(id))
+    if self.sort(id) == "union" {
+        let arms = self.members(id).map(|m| "        {type_name(id)}.{variant(m.name)}(x) => {self.xml_out(m.target, xml_name(m), "x", m.v)},\n").join("")
+        return "fn w_{n}(v: {type_name(id)}) -> Str \{\n    match v \{\n{arms}        {type_name(id)}.Other(_) => \"\",\n    }\n}\n\n"
+    }
+    let ms = self.members(id).filter(|m| !has(m.v, "xmlAttribute"))
+    if ms.is_empty() {
+        return "fn w_{n}(_: {type_name(id)}) -> Str \{\n    \"\"\n}\n\n"
+    }
+    "fn w_{n}(v: {type_name(id)}) -> Str \{\n    let mut o = \"\"\n{ms.map(|m| self.xml_put(m)).join("")}    o\n}\n\n"
+}
+
+// `e` is a node.
+fn xml_in(self: Gen, id: Str, e: Str) -> Str {
+    match self.sort(id) {
+        "structure" | "union" => "r_{snake(short(id))}({e})",
+        "list" => {
+            let item = self.inner(id, "member")
+            "{e}.all({quote(said(item.v, "xmlName") ?? "member")}).map(|x| {self.xml_in(item.target, "x")})"
+        },
+        "map" => panic("a map in XML: {id}"),
+        _ => self.text_in(id, "{e}.text"),
+    }
+}
+
+fn xml_field(self: Gen, m: Member) -> Str {
+    let name = quote(xml_name(m))
+    if has(m.v, "xmlAttribute") {
+        let got = "v.attr({name})"
+        return if m.required { self.text_in(m.target, "({got} ?? \"\")") } else { "{got}.map(|x| {self.text_in(m.target, "x")})" }
+    }
+    if self.sort(m.target) == "list" && has(m.v, "xmlFlattened") {
+        let item = self.inner(m.target, "member")
+        return "v.all({name}).map(|x| {self.xml_in(item.target, "x")})"
+    }
+    if m.required || self.many(m.target) { self.xml_in(m.target, "(v.child({name}) ?? xml.nothing())") } else { "v.child({name}).map(|x| {self.xml_in(m.target, "x")})" }
+}
+
+fn xml_reader(self: Gen, id: Str) -> Str {
+    let n = snake(short(id))
+    if self.sort(id) == "union" {
+        let arms = self.members(id).map(|m| "    if let Some(x) = v.child({quote(xml_name(m))}) \{\n        return {type_name(id)}.{variant(m.name)}({self.xml_in(m.target, "x")})\n    }\n").join("")
+        return "fn r_{n}(v: xml.Node) -> {type_name(id)} \{\n{arms}    {type_name(id)}.Other(if v.children.is_empty() \{ \"\" } else \{ v.children[0].name })\n}\n\n"
+    }
+    let ms = self.members(id)
+    let v = if ms.is_empty() { "_" } else { "v" }
+    "fn r_{n}({v}: xml.Node) -> {type_name(id)} \{\n    {type_name(id)} \{\n{ms.map(|m| "        {snake(m.name)}: {self.xml_field(m)},\n").join("")}    }\n}\n\n"
+}
+
+// ---------- the query protocol: a form ----------
+
+fn form_out(self: Gen, id: Str, at: Str, e: Str) -> Str {
+    match self.sort(id) {
+        "structure" => "o = o + w_{snake(short(id))}({e}, {at} + \".\")",
+        "list" => {
+            let item = self.inner(id, "member").target
+            let name = "{at} + \".member.\{i + 1}\""
+            "for (i, x) in {e}.with_index() \{ {self.form_out(item, name, "x")} }"
+        },
+        "union" | "map" | "document" => panic("no {self.sort(id)} in a form: {id}"),
+        _ => "o.push(({at}, {self.text_out(id, e, json.Null, false)}))",
+    }
+}
+
+fn form_put(self: Gen, m: Member, at: Str, e: Str) -> Str {
+    let name = if at == "" { quote(m.name) } else { "{at} + {quote(m.name)}" }
+    if m.required || self.many(m.target) {
+        "    {self.form_out(m.target, name, e)}\n"
+    } else {
+        "    if let Some(x) = {e} \{ {self.form_out(m.target, name, "x")} }\n"
+    }
+}
+
+fn form_writer(self: Gen, id: Str) -> Str {
+    "fn w_{snake(short(id))}(v: {type_name(id)}, at: Str) -> List[(Str, Str)] \{\n    let mut o: List[(Str, Str)] = []\n{self.members(id).map(|m| self.form_put(m, "at", "v.{snake(m.name)}")).join("")}    o\n}\n\n"
+}
+
+// ---------- operations ----------
+
+fn module(self: Gen, name: Str, s: json.Value) -> Str {
+    let ops = (s.get("operations").flat_map(|x| x.as_list()) ?? []).map(|x| str(x, "target")).sort()
+    let known = ops.filter(|id| !self.skipped(self.shape(id)))
+    let left = ops.filter(|id| self.skipped(self.shape(id))).map(|id| short(id))
+    let side = |what: Str| known.map(|id| str(self.shape(id).get(what) ?? json.Null, "target"))
+    let ins = side("input")
+    let outs = side("output")
+    // the arguments of a function are its input, so that is no type
+    let into = self.reached(ins.filter(|id| !unit(id)).flat_map(|id| self.members(id).map(|m| m.target)))
+    let from = self.reached(outs)
+    let types = (into + from.filter(|id| !self.members(id).is_empty() || !outs.contains(id))).distinct().sort_by(|id| short(id))
+    let outer = outs.filter(|id| !unit(id))
+    let inner = self.reached(outer.flat_map(|id| self.members(id).map(|m| m.target)))
+    let json_made = self.protocol.contains("json")
+    let names = known.map(|id| snake(short(id)))
+    let mut body = known.map(|id| self.operation(id)).join("")
+    body = body + types.map(|id| self.declare(id) + (if into.contains(id) { self.maker(id, names) } else { "" })).join("")
+    body = body + into.sort_by(|id| short(id)).map(|id| if json_made { self.json_writer(id) } else if self.protocol == "query" { self.form_writer(id) } else { self.xml_writer(id) }).join("")
+    body = body + inner.sort_by(|id| short(id)).map(|id| if json_made { self.json_reader(id) } else { self.xml_reader(id) }).join("")
+    let uses = ["aws", "json", "secret", "xml"].filter(|m| m == "aws" || body.contains("{m}."))
+    let without = if left.is_empty() { "" } else { "// Not here: {left.join(", ")}.\n" }
+    "// {name} of AWS, version {self.version}. Written by gen.lmn from the definition\n// that AWS publishes (https://github.com/aws/api-models-aws, Apache License\n// 2.0): change that and not this file.\n{without}{uses.map(|m| "use {m}\n").join("")}\n{body}"
+}
+
+fn operation(self: Gen, id: Str) -> Str {
+    let op = self.shape(id)
+    let name = short(id)
+    let input = str(op.get("input") ?? json.Null, "target")
+    let output = str(op.get("output") ?? json.Null, "target")
+    let all = if unit(input) { [] } else {
+        self.members(input)
+    }
+    // the length is known, and a file comes after the name it gets
+    let all = all.filter(|m| said(m.v, "httpHeader") != Some("Content-Length"))
+    let ms = all.filter(|m| m.required && !self.file(m.target)) + all.filter(|m| self.file(m.target)) + all.filter(|m| !m.required)
+    let args = self.args(ms)
+    let fails = (op.get("errors").flat_map(|x| x.as_list()) ?? []).map(|x| self.code_of(str(x, "target")))
+    let mut why = ""
+    let mut line = "Refused with"
+    for (i, f) in fails.with_index() {
+        let word = if i + 1 == fails.len() { f + "." } else { f + "," }
+        if line.len() + word.len() > 74 {
+            why = "{why}// {line}\n"
+            line = "  " + word
+        } else {
+            line = "{line} {word}"
+        }
+    }
+    let about = comment(op) + (if fails.is_empty() { "" } else { "{why}// {line}\n" })
+    let choices = ms.filter(|m| self.values(m.target) != "").map(|m| "// `{snake(m.name)}`: {self.values(m.target)}\n").join("")
+    let empty = unit(output) || self.members(output).is_empty()
+    let out = if empty { "()" } else { type_name(output) }
+    let f = snake(name)
+    let given = ms.map(|m| snake(m.name))
+    let link = self.links.contains(name)
+    let tokens = ms.any(|m| has(m.v, "idempotencyToken"))
+    let make = "call_{f}({((if tokens { ["c"] } else { [] }) + given).join(", ")})"
+    let params = (["c: aws.Client"] + args).join(", ")
+    let linked = if link { "// An address that does it with no key, for `lasts`.\npub fn {f}_link(c: aws.Client, lasts: Int[ms], {args.join(", ")}) -> Result[Str, IoError] \{\n    c.link({make}, lasts)\n}\n\n" } else { "" }
+    let what = quote("{self.service} {name}")
+    let read = if empty { "    c.send({make})?\n    Ok(())\n" } else { "    let r = c.send({make})?\n{self.answer(op, output, what)}" }
+    "{about}{choices}pub fn {f}({params}) -> Result[{out}, aws.Failure] \{\n{read}}\n\n{linked}fn call_{f}({((if tokens { ["c: aws.Client"] } else { [] }) + ms.map(|m| "{snake(m.name)}: {self.arg_type(m)}")).join(", ")}) -> aws.Call \{\n{self.request(op, name, ms, output)}}\n\n"
+}
+
+// What `code` is in a refusal.
+fn code_of(self: Gen, id: Str) -> Str {
+    match trait_of(self.shape(id), "aws.protocols#awsQueryError") {
+        Some(t) if self.protocol == "query" => str(t, "code"),
+        _ => short(id),
+    }
+}
+
+fn arg_type(self: Gen, m: Member) -> Str {
+    if self.sort(m.target) == "map" { "List[(Str, {self.base(self.inner(m.target, "value").target)})]" } else { self.field_type(m) }
+}
+
+// The body of the function that makes the call.
+fn request(self: Gen, op: json.Value, name: Str, ms: List[Member], output: Str) -> Str {
+    let tokens = ms.filter(|m| has(m.v, "idempotencyToken"))
+    let mut out = tokens.map(|m| "    let {snake(m.name)} = {if m.required { "if {snake(m.name)} == \"\" \{ c.once() } else \{ {snake(m.name)} }" } else { "Some({snake(m.name)} ?? c.once())" }}\n").join("")
+    // a map is given as a list, and written as one
+    if self.protocol.starts_with("json") {
+        let puts = ms.map(|m| self.arg_put(m)).join("")
+        out = out + (if ms.is_empty() { "    let o: List[json.Field] = []\n" } else { "    let mut o: List[json.Field] = []\n{puts}" })
+        let version = self.protocol.slice(5, 8)
+        return "{out}    \{ {self.made(name, "POST", "\"/\"")} with headers: [(\"content-type\", \"application/x-amz-json-{version}\"), (\"x-amz-target\", {quote("{self.target}.{name}")})], body: json.stringify(json.Obj(o)).to_bytes() }\n"
+    }
+    if self.protocol == "query" {
+        let puts = ms.map(|m| self.form_put(m, "", snake(m.name))).join("")
+        return "{out}    let mut o = [(\"Action\", {quote(name)}), (\"Version\", {quote(self.version)})]\n{puts}    \{ {self.made(name, "POST", "\"/\"")} with headers: [(\"content-type\", \"application/x-www-form-urlencoded\")], body: aws.form(o) }\n"
+    }
+    let http = trait_of(op, "smithy.api#http") ?? json.Null
+    let halves = str(http, "uri").split("?")
+    let mut path = halves[0]
+    let mut bucket = ""
+    if self.service == "s3" && path.starts_with("/\{Bucket}") {
+        bucket = "bucket"
+        path = path.slice(9, path.len())
+        if path == "" {
+            path = "/"
+        }
+    }
+    let pieces = path.split("/").filter(|p| p != "").map(|p| {
+        if !p.starts_with("\{") {
+            quote(p)
+        } else {
+            let greedy = p.ends_with("+}")
+            let label = p.slice(1, p.len() - (if greedy { 2 } else { 1 }))
+            let m = ms.find(|m| m.name == label) ?? panic("no label {label} in {name}")
+            "aws.{if greedy { "parts" } else { "part" }}({self.text_out(m.target, snake(m.name), m.v, true)})"
+        }
+    })
+    let where_to = if pieces.is_empty() { "\"/\"" } else { "\"/\" + " + pieces.join(" + \"/\" + ") }
+    let fixed = if halves.len() > 1 { halves[1].split("&") } else { [] }.filter(|p| !p.starts_with("x-id=")).map(|p| {
+        let kv = p.split("=")
+        "({quote(kv[0])}, {quote(if kv.len() > 1 { kv[1] } else { "" })})"
+    })
+    let queries = ms.filter(|m| has(m.v, "httpQuery"))
+    let headers = ms.filter(|m| has(m.v, "httpHeader") || has(m.v, "httpPrefixHeaders"))
+    let payload = ms.find(|m| has(m.v, "httpPayload"))
+    let rest = ms.filter(|m| !has(m.v, "httpQuery") && !has(m.v, "httpHeader") && !has(m.v, "httpPrefixHeaders") && !has(m.v, "httpPayload") && !has(m.v, "httpLabel"))
+    out = out + "    let {if queries.is_empty() { "" } else { "mut " }}q: List[(Str, Str)] = [{fixed.join(", ")}]\n"
+    out = out + queries.map(|m| self.pair_put("q", said(m.v, "httpQuery") ?? "", m)).join("")
+    let sum = trait_of(op, "aws.protocols#httpChecksum").flat_map(|t| t.get("requestChecksumRequired")).is_some()
+    let mut kind = ""
+    if let Some(p) = payload {
+        let n = snake(p.name)
+        match self.sort(p.target) {
+            "blob" => {
+                out = out + "    let body = {if p.required { n } else { "{n} ?? bytes([])" }}\n"
+            },
+            "string" => {
+                out = out + "    let body = ({if p.required { n } else { "{n} ?? \"\"" }}).to_bytes()\n"
+            },
+            _ => {
+                let made = |e: Str| if self.protocol == "rest-xml" { self.root(p, e) } else { "json.stringify({self.json_out(p.target, e)}).to_bytes()" }
+                kind = if self.protocol == "rest-xml" { "application/xml" } else { "application/json" }
+                out = out + (if p.required { "    let body = {made(n)}\n" } else { "    let body = match {n} \{\n        Some(x) => {made("x")},\n        None => bytes([]),\n    }\n" })
+            },
+        }
+    } else if !rest.is_empty() {
+        if self.protocol == "rest-xml" {
+            panic("{name}: XML of the input itself")
+        }
+        kind = "application/json"
+        out = "{out}    let mut o: List[json.Field] = []\n{rest.map(|m| self.arg_put(m)).join("")}    let body = json.stringify(json.Obj(o)).to_bytes()\n"
+    } else {
+        out = out + "    let body = bytes([])\n"
+    }
+    let first = if kind == "" { [] } else { ["(\"content-type\", {quote(kind)})"] }
+    out = out + "    let {if headers.is_empty() && !sum { "" } else { "mut " }}h: List[(Str, Str)] = [{first.join(", ")}]\n"
+    out = out + headers.map(|m| {
+        match said(m.v, "httpPrefixHeaders") {
+            Some(prefix) => "    for x in {snake(m.name)} \{\n        h.push(({quote(prefix)} + x.0, x.1))\n    }\n",
+            None => self.pair_put("h", (said(m.v, "httpHeader") ?? "").to_lower(), m),
+        }
+    }).join("")
+    if sum {
+        out = out + "    if !h.any(|x| x.0 == \"content-md5\") \{\n        h.push((\"content-md5\", aws.md5(body)))\n    }\n"
+    }
+    let whole = self.protocol == "rest-xml" && (unit(output) || !self.members(output).any(|m| has(m.v, "httpPayload") && ["blob", "string"].contains(self.sort(m.target))))
+    "{out}    \{ {self.made(name, str(http, "method"), where_to)} with query: q, headers: h, body{if bucket == "" { "" } else { ", bucket" }}{if whole { ", whole: true" } else { "" }} }\n"
+}
+
+fn made(self: Gen, name: Str, method: Str, path: Str) -> Str {
+    "aws.call({quote(self.service)}, {quote(self.host)}, {quote(name)}, {quote(method)}, {path})"
+}
+
+fn arg_put(self: Gen, m: Member) -> Str {
+    if self.sort(m.target) != "map" {
+        return self.json_put(m, snake(m.name))
+    }
+    let n = snake(m.name)
+    let push = "o.push(json.field({quote(json_name(m))}, json.Obj({n}.map(|x| json.field(x.0, {self.json_out(self.inner(m.target, "value").target, "x.1")})))))"
+    if m.required { "    {push}\n" } else { "    if !{n}.is_empty() \{\n        {push}\n    }\n" }
+}
+
+// A part of the query or a header.
+fn pair_put(self: Gen, to: Str, key: Str, m: Member) -> Str {
+    let n = snake(m.name)
+    let header = to == "h"
+    if self.sort(m.target) == "list" {
+        let item = self.inner(m.target, "member")
+        let one = self.text_out(item.target, "x", item.v, header)
+        return if header { "    if !{n}.is_empty() \{\n        h.push(({quote(key)}, {n}.map(|x| {one}).join(\",\")))\n    }\n" } else { "    for x in {n} \{\n        q.push(({quote(key)}, {one}))\n    }\n" }
+    }
+    if m.required { "    {to}.push(({quote(key)}, {self.text_out(m.target, n, m.v, header)}))\n" } else { "    if let Some(x) = {n} \{\n        {to}.push(({quote(key)}, {self.text_out(m.target, "x", m.v, header)}))\n    }\n" }
+}
+
+// The document of a payload, which names the space of the service.
+fn root(self: Gen, m: Member, e: Str) -> Str {
+    let name = said(m.v, "xmlName") ?? (said(self.shape(m.target), "xmlName") ?? short(m.target))
+    "aws.element({quote(name)}, w_{snake(short(m.target))}({e}), aws.attr(\"xmlns\", {quote(self.space)})).to_bytes()"
+}
+
+// The lines that make the answer of `r`.
+fn answer(self: Gen, op: json.Value, output: Str, what: Str) -> Str {
+    let ms = self.members(output)
+    let bound = |m: Member| has(m.v, "httpHeader") || has(m.v, "httpPrefixHeaders") || has(m.v, "httpPayload") || has(m.v, "httpResponseCode")
+    let rest = self.protocol.starts_with("rest")
+    let body = ms.filter(|m| !rest || !bound(m))
+    let xml_made = self.protocol == "query" || self.protocol == "rest-xml"
+    let payload = if rest { ms.find(|m| has(m.v, "httpPayload")) } else { None }
+    let document = !body.is_empty() || (payload.map(|p| !["blob", "string"].contains(self.sort(p.target))) ?? false)
+    let mut out = ""
+    if document {
+        out = if self.protocol == "query" { "    let v = (aws.read_xml(r, {what})?).child({quote(what.slice(1, what.len() - 1).split(" ")[1] + "Result")}) ?? xml.nothing()\n" } else if xml_made { "    let v = aws.read_xml(r, {what})?\n" } else { "    let v = aws.read_json(r, {what})?\n" }
+    }
+    // the document is the value itself: only GetBucketLocation has it so
+    let bare = trait_of(op, "aws.customizations#s3UnwrappedXmlOutput").is_some()
+    let fields = ms.map(|m| {
+        let e = if !rest || !bound(m) {
+            if bare { "if v.text == \"\" \{ None } else \{ Some(v.text) }" } else if xml_made { self.xml_field(m) } else { self.json_field(m) }
+        } else if let Some(h) = said(m.v, "httpHeader") {
+            self.header_in(h, m)
+        } else if let Some(prefix) = said(m.v, "httpPrefixHeaders") {
+            "aws.prefixed(r, {quote(prefix)})"
+        } else if has(m.v, "httpResponseCode") {
+            if m.required { "r.status" } else { "Some(r.status)" }
+        } else {
+            match self.sort(m.target) {
+                "blob" => if m.required { "r.body.to_bytes()" } else { "Some(r.body.to_bytes())" },
+                "string" => if m.required { "r.body" } else { "Some(r.body)" },
+                _ => {
+                    let one = if xml_made { self.xml_in(m.target, "v") } else { self.json_in(m.target, "v") }
+                    if m.required { one } else { "if r.body == \"\" \{ None } else \{ Some({one}) }" }
+                },
+            }
+        }
+        "        {snake(m.name)}: {e},\n"
+    }).join("")
+    "{out}    Ok({type_name(output)} \{\n{fields}    })\n"
+}
+
+fn header_in(self: Gen, h: Str, m: Member) -> Str {
+    let got = "r.header({quote(h.to_lower())})"
+    if self.sort(m.target) == "list" {
+        "({got} ?? \"\").split(\",\").map(|x| x.trim()).filter(|x| x != \"\")"
+    } else if m.required {
+        self.text_in(m.target, "({got} ?? \"\")")
+    } else {
+        "{got}.map(|x| {self.text_in(m.target, "x")})"
+    }
+}

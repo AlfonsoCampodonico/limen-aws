@@ -1,0 +1,229 @@
+// The little XML that AWS speaks: elements, attributes and text. A document
+// type, which could name other files or grow without end, is refused.
+use text
+
+pub struct Node {
+    pub name: Str,
+    pub attrs: List[(Str, Str)],
+    pub children: List[Node],
+    pub text: Str,
+}
+
+pub fn nothing() -> Node {
+    Node { name: "", attrs: [], children: [], text: "" }
+}
+
+pub fn child(self: Node, name: Str) -> Option[Node] {
+    self.children.find(|c| c.name == name)
+}
+
+pub fn all(self: Node, name: Str) -> List[Node] {
+    self.children.filter(|c| c.name == name)
+}
+
+pub fn attr(self: Node, name: Str) -> Option[Str] {
+    self.attrs.find(|a| a.0 == name).map(|a| a.1)
+}
+
+// `s` as text or as the value of an attribute.
+pub fn escape(s: Str) -> Str {
+    s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("\r", "&#13;")
+}
+
+struct Reader {
+    s: Str,
+    b: Bytes,
+    at: Int,
+}
+
+pub fn parse(s: Str) -> Result[Node, Str] {
+    let mut r = Reader { s, b: s.to_bytes(), at: 0 }
+    r.misc()?
+    let root = r.element(0)?
+    r.misc()?
+    if r.at < r.b.len() { Err("xml: something after the end, at byte {r.at}") } else { Ok(root) }
+}
+
+fn sees(self: Reader, what: Str) -> Bool {
+    self.at + what.len() <= self.b.len() && self.s.slice(self.at, self.at + what.len()) == what
+}
+
+fn blanks(mut self: Reader) {
+    while self.at < self.b.len() && [32, 9, 10, 13].contains(self.b[self.at]) {
+        self.at = self.at + 1
+    }
+}
+
+// Past the next `end`, and what was before it.
+fn until(mut self: Reader, end: Str) -> Result[Str, Str] {
+    let first = end.to_bytes()[0]
+    let from = self.at
+    while self.at < self.b.len() {
+        if self.b[self.at] == first && self.sees(end) {
+            let got = self.s.slice(from, self.at)
+            self.at = self.at + end.len()
+            return Ok(got)
+        }
+        self.at = self.at + 1
+    }
+    Err("xml: no `{end}` after byte {from}")
+}
+
+// Blanks, comments and `<?...?>` around the root.
+fn misc(mut self: Reader) -> Result[(), Str] {
+    // some servers begin with a byte order mark
+    if self.at == 0 && self.sees("\u{FEFF}") {
+        self.at = 3
+    }
+    while true {
+        self.blanks()
+        if self.sees("<?") {
+            self.until("?>")?;
+        } else if self.sees("<!--") {
+            self.until("-->")?;
+        } else {
+            return Ok(())
+        }
+    }
+    Ok(())
+}
+
+fn name(mut self: Reader) -> Result[Str, Str] {
+    let from = self.at
+    while self.at < self.b.len() && (text.is_alpha(self.b[self.at]) || text.is_digit(self.b[self.at]) || self.b[self.at] >= 128 || [45, 46, 58, 95].contains(self.b[self.at])) {
+        self.at = self.at + 1
+    }
+    if self.at == from { Err("xml: no name at byte {from}") } else { Ok(self.s.slice(from, self.at)) }
+}
+
+fn element(mut self: Reader, depth: Int) -> Result[Node, Str] {
+    if depth > 200 {
+        return Err("xml: elements too deep")
+    }
+    if !self.sees("<") {
+        return Err("xml: no element at byte {self.at}")
+    }
+    self.at = self.at + 1
+    let name = self.name()?
+    let mut attrs: List[(Str, Str)] = []
+    while true {
+        self.blanks()
+        if self.sees("/>") {
+            self.at = self.at + 2
+            return Ok(Node { name, attrs, children: [], text: "" })
+        }
+        if self.sees(">") {
+            self.at = self.at + 1
+            break
+        }
+        let key = self.name()?
+        self.blanks()
+        if !self.sees("=") {
+            return Err("xml: no `=` at byte {self.at}")
+        }
+        self.at = self.at + 1
+        self.blanks()
+        let quote = if self.sees("\"") { "\"" } else if self.sees("'") { "'" } else { return Err("xml: no quote at byte {self.at}") }
+        self.at = self.at + 1
+        attrs.push((key, plain(self.until(quote)?)?))
+    }
+    let mut children: List[Node] = []
+    let mut said = ""
+    while true {
+        let from = self.at
+        while self.at < self.b.len() && self.b[self.at] != 60 {
+            self.at = self.at + 1
+        }
+        if self.at > from {
+            said = said + plain(self.s.slice(from, self.at))?
+        }
+        if self.sees("</") {
+            self.at = self.at + 2
+            let end = self.name()?
+            self.blanks()
+            if end != name || !self.sees(">") {
+                return Err("xml: `{name}` is not closed at byte {self.at}")
+            }
+            self.at = self.at + 1
+            break
+        } else if self.sees("<!--") {
+            self.until("-->")?;
+        } else if self.sees("<![CDATA[") {
+            self.at = self.at + 9
+            said = said + self.until("]]>")?
+        } else if self.sees("<?") {
+            self.until("?>")?;
+        } else if self.at >= self.b.len() {
+            return Err("xml: `{name}` is not closed")
+        } else {
+            children.push(self.element(depth + 1)?)
+        }
+    }
+    Ok(Node { name, attrs, children, text: if children.is_empty() { said } else { "" } })
+}
+
+// `s` with its `&...;` read.
+fn plain(s: Str) -> Result[Str, Str] {
+    if !s.contains("&") {
+        return Ok(s)
+    }
+    let parts = s.split("&")
+    let mut out = parts[0]
+    for p in parts.skip(1) {
+        let end = p.index_of(";") ?? { return Err("xml: `&` without `;`") }
+        let name = p.slice(0, end)
+        let c = match name {
+            "amp" => "&",
+            "lt" => "<",
+            "gt" => ">",
+            "quot" => "\"",
+            "apos" => "'",
+            _ => {
+                let n = if name.starts_with("#x") { hexed(name.slice(2, name.len())) } else if name.starts_with("#") { name.slice(1, name.len()).parse_int() } else { None }
+                match n {
+                    Some(n) if n > 0 && n < 55_296 || n > 57_343 && n <= 1_114_111 => n.to_char(),
+                    _ => { return Err("xml: `&{name};` is not known") },
+                }
+            },
+        }
+        out = out + c + p.slice(end + 1, p.len())
+    }
+    Ok(out)
+}
+
+fn hexed(s: Str) -> Option[Int] {
+    if s == "" || s.len() > 6 {
+        return None
+    }
+    let mut n = 0
+    for b in s.to_lower().bytes() {
+        let d = "0123456789abcdef".index_of(b.to_char())?
+        n = n * 16 + d
+    }
+    Some(n)
+}
+
+test "reading" {
+    let x = parse("<?xml version=\"1.0\"?>\n<!-- a --><A xmlns=\"u\" b='1&amp;2'>\n <C>x &lt;&#233;&#xe9;<![CDATA[<&>]]></C><C/><D><E>1</E></D></A>\n") ?? panic("no")
+    assert_eq((x.name, x.attr("b"), x.text), ("A", Some("1&2"), ""))
+    assert_eq(x.all("C").map(|c| c.text), ["x <éé<&>", ""])
+    assert_eq(x.child("D").flat_map(|d| d.child("E")).map(|e| e.text), Some("1"))
+    assert(x.child("F").is_none())
+}
+
+test "what is not XML" {
+    for bad in ["", "x", "<a>", "<a></b>", "<a b></a>", "<a b=1/>", "<a>&x;</a>", "<a>&amp</a>", "<a/><b/>", "<!DOCTYPE a><a/>", "<a>&#0;</a>", "<a", "<a>&#xD800;</a>"] {
+        assert(parse(bad).is_err())
+    }
+    let mut deep = "<a>"
+    for _ in 0..<12 {
+        deep = deep + deep
+    }
+    assert(parse(deep).is_err())
+}
+
+test "what is written is read back" {
+    for s in ["", "a<b>&\"c\"'", " x\r\n", "é"] {
+        assert_eq((parse("<a b=\"{escape(s)}\">{escape(s)}</a>") ?? panic("no")).text, s)
+    }
+}
