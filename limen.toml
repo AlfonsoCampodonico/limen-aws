@@ -1,5 +1,5 @@
 [package]
 name = "aws"
 description = "The AWS SDK for Limen"
-limen = "0.9.18"
+limen = "0.9.19"
 modules = ["dynamodb", "s3", "secretsmanager", "ses", "sqs", "sts"]

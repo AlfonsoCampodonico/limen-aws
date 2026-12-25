@@ -30,7 +30,7 @@ fs = "/var/run/secrets/eks.amazonaws.com/serviceaccount:ro"
 
 A program reaches only the hosts it is granted, whatever the role would let it do.
 
-It needs a Limen with modules of packages (`use aws/s3`), which is newer than 0.9.18.
+It needs Limen 0.9.19 or later.
 
 ## Services
 
