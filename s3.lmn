@@ -12,7 +12,7 @@ use xml
 pub fn abort_multipart_upload(c: aws.Client, bucket: Str, key: Str, upload_id: Str, request_payer: Option[Str] = None, expected_bucket_owner: Option[Str] = None, if_match_initiated_time: Option[Int[ms]] = None) -> Result[AbortMultipartUploadOutput, aws.Failure] {
     let r = c.send(call_abort_multipart_upload(bucket, key, upload_id, request_payer, expected_bucket_owner, if_match_initiated_time))?
     Ok(AbortMultipartUploadOutput {
-        request_charged: r.header("x-amz-request-charged").map(|x| x),
+        request_charged: r.header("x-amz-request-charged"),
     })
 }
 
@@ -43,7 +43,7 @@ pub fn complete_multipart_upload(c: aws.Client, bucket: Str, key: Str, upload_id
         location: v.child("Location").map(|x| x.text),
         bucket: v.child("Bucket").map(|x| x.text),
         key: v.child("Key").map(|x| x.text),
-        expiration: r.header("x-amz-expiration").map(|x| x),
+        expiration: r.header("x-amz-expiration"),
         etag: v.child("ETag").map(|x| x.text),
         checksum_crc32: v.child("ChecksumCRC32").map(|x| x.text),
         checksum_crc32_c: v.child("ChecksumCRC32C").map(|x| x.text),
@@ -56,11 +56,11 @@ pub fn complete_multipart_upload(c: aws.Client, bucket: Str, key: Str, upload_id
         checksum_xxhash3: v.child("ChecksumXXHASH3").map(|x| x.text),
         checksum_xxhash128: v.child("ChecksumXXHASH128").map(|x| x.text),
         checksum_type: v.child("ChecksumType").map(|x| x.text),
-        server_side_encryption: r.header("x-amz-server-side-encryption").map(|x| x),
-        version_id: r.header("x-amz-version-id").map(|x| x),
-        ssekms_key_id: r.header("x-amz-server-side-encryption-aws-kms-key-id").map(|x| secret.hide(x)),
+        server_side_encryption: r.header("x-amz-server-side-encryption"),
+        version_id: r.header("x-amz-version-id"),
+        ssekms_key_id: r.header("x-amz-server-side-encryption-aws-kms-key-id").map(secret.hide),
         bucket_key_enabled: r.header("x-amz-server-side-encryption-bucket-key-enabled").map(|x| x == "true"),
-        request_charged: r.header("x-amz-request-charged").map(|x| x),
+        request_charged: r.header("x-amz-request-charged"),
     })
 }
 
@@ -150,16 +150,16 @@ pub fn copy_object(c: aws.Client, bucket: Str, copy_source: Str, key: Str, acl: 
     let v = aws.read_xml(r, "s3 CopyObject")?
     Ok(CopyObjectOutput {
         copy_object_result: if r.body == "" { None } else { Some(r_copy_object_result(v)) },
-        expiration: r.header("x-amz-expiration").map(|x| x),
-        copy_source_version_id: r.header("x-amz-copy-source-version-id").map(|x| x),
-        version_id: r.header("x-amz-version-id").map(|x| x),
-        server_side_encryption: r.header("x-amz-server-side-encryption").map(|x| x),
-        sse_customer_algorithm: r.header("x-amz-server-side-encryption-customer-algorithm").map(|x| x),
-        sse_customer_key_md5: r.header("x-amz-server-side-encryption-customer-key-md5").map(|x| x),
-        ssekms_key_id: r.header("x-amz-server-side-encryption-aws-kms-key-id").map(|x| secret.hide(x)),
-        ssekms_encryption_context: r.header("x-amz-server-side-encryption-context").map(|x| secret.hide(x)),
+        expiration: r.header("x-amz-expiration"),
+        copy_source_version_id: r.header("x-amz-copy-source-version-id"),
+        version_id: r.header("x-amz-version-id"),
+        server_side_encryption: r.header("x-amz-server-side-encryption"),
+        sse_customer_algorithm: r.header("x-amz-server-side-encryption-customer-algorithm"),
+        sse_customer_key_md5: r.header("x-amz-server-side-encryption-customer-key-md5"),
+        ssekms_key_id: r.header("x-amz-server-side-encryption-aws-kms-key-id").map(secret.hide),
+        ssekms_encryption_context: r.header("x-amz-server-side-encryption-context").map(secret.hide),
         bucket_key_enabled: r.header("x-amz-server-side-encryption-bucket-key-enabled").map(|x| x == "true"),
-        request_charged: r.header("x-amz-request-charged").map(|x| x),
+        request_charged: r.header("x-amz-request-charged"),
     })
 }
 
@@ -311,8 +311,8 @@ fn call_copy_object(bucket: Str, copy_source: Str, key: Str, acl: Option[Str], c
 pub fn create_bucket(c: aws.Client, bucket: Str, acl: Option[Str] = None, create_bucket_configuration: Option[CreateBucketConfiguration] = None, grant_full_control: Option[Str] = None, grant_read: Option[Str] = None, grant_read_acp: Option[Str] = None, grant_write: Option[Str] = None, grant_write_acp: Option[Str] = None, object_lock_enabled_for_bucket: Option[Bool] = None, object_ownership: Option[Str] = None, bucket_namespace: Option[Str] = None) -> Result[CreateBucketOutput, aws.Failure] {
     let r = c.send(call_create_bucket(bucket, acl, create_bucket_configuration, grant_full_control, grant_read, grant_read_acp, grant_write, grant_write_acp, object_lock_enabled_for_bucket, object_ownership, bucket_namespace))?
     Ok(CreateBucketOutput {
-        location: r.header("location").map(|x| x),
-        bucket_arn: r.header("x-amz-bucket-arn").map(|x| x),
+        location: r.header("location"),
+        bucket_arn: r.header("x-amz-bucket-arn"),
     })
 }
 
@@ -422,20 +422,20 @@ pub fn create_multipart_upload(c: aws.Client, bucket: Str, key: Str, acl: Option
     let r = c.send(call_create_multipart_upload(bucket, key, acl, cache_control, content_disposition, content_encoding, content_language, content_type, expires, grant_full_control, grant_read, grant_read_acp, grant_write_acp, metadata, server_side_encryption, storage_class, website_redirect_location, sse_customer_algorithm, sse_customer_key, sse_customer_key_md5, ssekms_key_id, ssekms_encryption_context, bucket_key_enabled, request_payer, tagging, object_lock_mode, object_lock_retain_until_date, object_lock_legal_hold_status, object_lock_event_hold, object_lock_event_hold_duration_days, object_lock_event_hold_duration_years, expected_bucket_owner, checksum_algorithm, checksum_type))?
     let v = aws.read_xml(r, "s3 CreateMultipartUpload")?
     Ok(CreateMultipartUploadOutput {
-        abort_date: r.header("x-amz-abort-date").map(|x| aws.from_date(x)),
-        abort_rule_id: r.header("x-amz-abort-rule-id").map(|x| x),
+        abort_date: r.header("x-amz-abort-date").map(aws.from_date),
+        abort_rule_id: r.header("x-amz-abort-rule-id"),
         bucket: v.child("Bucket").map(|x| x.text),
         key: v.child("Key").map(|x| x.text),
         upload_id: v.child("UploadId").map(|x| x.text),
-        server_side_encryption: r.header("x-amz-server-side-encryption").map(|x| x),
-        sse_customer_algorithm: r.header("x-amz-server-side-encryption-customer-algorithm").map(|x| x),
-        sse_customer_key_md5: r.header("x-amz-server-side-encryption-customer-key-md5").map(|x| x),
-        ssekms_key_id: r.header("x-amz-server-side-encryption-aws-kms-key-id").map(|x| secret.hide(x)),
-        ssekms_encryption_context: r.header("x-amz-server-side-encryption-context").map(|x| secret.hide(x)),
+        server_side_encryption: r.header("x-amz-server-side-encryption"),
+        sse_customer_algorithm: r.header("x-amz-server-side-encryption-customer-algorithm"),
+        sse_customer_key_md5: r.header("x-amz-server-side-encryption-customer-key-md5"),
+        ssekms_key_id: r.header("x-amz-server-side-encryption-aws-kms-key-id").map(secret.hide),
+        ssekms_encryption_context: r.header("x-amz-server-side-encryption-context").map(secret.hide),
         bucket_key_enabled: r.header("x-amz-server-side-encryption-bucket-key-enabled").map(|x| x == "true"),
-        request_charged: r.header("x-amz-request-charged").map(|x| x),
-        checksum_algorithm: r.header("x-amz-checksum-algorithm").map(|x| x),
-        checksum_type: r.header("x-amz-checksum-type").map(|x| x),
+        request_charged: r.header("x-amz-request-charged"),
+        checksum_algorithm: r.header("x-amz-checksum-algorithm"),
+        checksum_type: r.header("x-amz-checksum-type"),
     })
 }
 
@@ -552,9 +552,9 @@ pub fn create_session(c: aws.Client, bucket: Str, session_mode: Option[Str] = No
     let r = c.send(call_create_session(bucket, session_mode, server_side_encryption, ssekms_key_id, ssekms_encryption_context, bucket_key_enabled))?
     let v = aws.read_xml(r, "s3 CreateSession")?
     Ok(CreateSessionOutput {
-        server_side_encryption: r.header("x-amz-server-side-encryption").map(|x| x),
-        ssekms_key_id: r.header("x-amz-server-side-encryption-aws-kms-key-id").map(|x| secret.hide(x)),
-        ssekms_encryption_context: r.header("x-amz-server-side-encryption-context").map(|x| secret.hide(x)),
+        server_side_encryption: r.header("x-amz-server-side-encryption"),
+        ssekms_key_id: r.header("x-amz-server-side-encryption-aws-kms-key-id").map(secret.hide),
+        ssekms_encryption_context: r.header("x-amz-server-side-encryption-context").map(secret.hide),
         bucket_key_enabled: r.header("x-amz-server-side-encryption-bucket-key-enabled").map(|x| x == "true"),
         credentials: r_session_credentials(v.child("Credentials") ?? xml.nothing()),
     })
@@ -836,8 +836,8 @@ pub fn delete_object(c: aws.Client, bucket: Str, key: Str, mfa: Option[Str] = No
     let r = c.send(call_delete_object(bucket, key, mfa, version_id, request_payer, bypass_governance_retention, expected_bucket_owner, if_match, if_match_last_modified_time, if_match_size))?
     Ok(DeleteObjectOutput {
         delete_marker: r.header("x-amz-delete-marker").map(|x| x == "true"),
-        version_id: r.header("x-amz-version-id").map(|x| x),
-        request_charged: r.header("x-amz-request-charged").map(|x| x),
+        version_id: r.header("x-amz-version-id"),
+        request_charged: r.header("x-amz-request-charged"),
     })
 }
 
@@ -878,8 +878,8 @@ fn call_delete_object(bucket: Str, key: Str, mfa: Option[Str], version_id: Optio
 pub fn delete_object_annotation(c: aws.Client, bucket: Str, key: Str, annotation_name: Str, version_id: Option[Str] = None, request_payer: Option[Str] = None, expected_bucket_owner: Option[Str] = None, object_if_match: Option[Str] = None) -> Result[DeleteObjectAnnotationOutput, aws.Failure] {
     let r = c.send(call_delete_object_annotation(bucket, key, annotation_name, version_id, request_payer, expected_bucket_owner, object_if_match))?
     Ok(DeleteObjectAnnotationOutput {
-        object_version_id: r.header("x-amz-object-version-id").map(|x| x),
-        request_charged: r.header("x-amz-request-charged").map(|x| x),
+        object_version_id: r.header("x-amz-object-version-id"),
+        request_charged: r.header("x-amz-request-charged"),
     })
 }
 
@@ -907,7 +907,7 @@ fn call_delete_object_annotation(bucket: Str, key: Str, annotation_name: Str, ve
 pub fn delete_object_tagging(c: aws.Client, bucket: Str, key: Str, version_id: Option[Str] = None, expected_bucket_owner: Option[Str] = None) -> Result[DeleteObjectTaggingOutput, aws.Failure] {
     let r = c.send(call_delete_object_tagging(bucket, key, version_id, expected_bucket_owner))?
     Ok(DeleteObjectTaggingOutput {
-        version_id: r.header("x-amz-version-id").map(|x| x),
+        version_id: r.header("x-amz-version-id"),
     })
 }
 
@@ -932,9 +932,9 @@ pub fn delete_objects(c: aws.Client, bucket: Str, delete: Delete, mfa: Option[St
     let r = c.send(call_delete_objects(bucket, delete, mfa, request_payer, bypass_governance_retention, expected_bucket_owner, checksum_algorithm))?
     let v = aws.read_xml(r, "s3 DeleteObjects")?
     Ok(DeleteObjectsOutput {
-        deleted: v.all("Deleted").map(|x| r_deleted_object(x)),
-        request_charged: r.header("x-amz-request-charged").map(|x| x),
-        errors: v.all("Error").map(|x| r_error(x)),
+        deleted: v.all("Deleted").map(r_deleted_object),
+        request_charged: r.header("x-amz-request-charged"),
+        errors: v.all("Error").map(r_error),
     })
 }
 
@@ -1006,7 +1006,7 @@ pub fn get_bucket_accelerate_configuration(c: aws.Client, bucket: Str, expected_
     let v = aws.read_xml(r, "s3 GetBucketAccelerateConfiguration")?
     Ok(GetBucketAccelerateConfigurationOutput {
         status: v.child("Status").map(|x| x.text),
-        request_charged: r.header("x-amz-request-charged").map(|x| x),
+        request_charged: r.header("x-amz-request-charged"),
     })
 }
 
@@ -1028,8 +1028,8 @@ pub fn get_bucket_acl(c: aws.Client, bucket: Str, expected_bucket_owner: Option[
     let r = c.send(call_get_bucket_acl(bucket, expected_bucket_owner))?
     let v = aws.read_xml(r, "s3 GetBucketAcl")?
     Ok(GetBucketAclOutput {
-        owner: v.child("Owner").map(|x| r_owner(x)),
-        grants: (v.child("AccessControlList") ?? xml.nothing()).all("Grant").map(|x| r_grant(x)),
+        owner: v.child("Owner").map(r_owner),
+        grants: (v.child("AccessControlList") ?? xml.nothing()).all("Grant").map(r_grant),
     })
 }
 
@@ -1068,7 +1068,7 @@ pub fn get_bucket_cors(c: aws.Client, bucket: Str, expected_bucket_owner: Option
     let r = c.send(call_get_bucket_cors(bucket, expected_bucket_owner))?
     let v = aws.read_xml(r, "s3 GetBucketCors")?
     Ok(GetBucketCorsOutput {
-        cors_rules: v.all("CORSRule").map(|x| r_cors_rule(x)),
+        cors_rules: v.all("CORSRule").map(r_cors_rule),
     })
 }
 
@@ -1147,8 +1147,8 @@ pub fn get_bucket_lifecycle_configuration(c: aws.Client, bucket: Str, expected_b
     let r = c.send(call_get_bucket_lifecycle_configuration(bucket, expected_bucket_owner))?
     let v = aws.read_xml(r, "s3 GetBucketLifecycleConfiguration")?
     Ok(GetBucketLifecycleConfigurationOutput {
-        rules: v.all("Rule").map(|x| r_lifecycle_rule(x)),
-        transition_default_minimum_object_size: r.header("x-amz-transition-default-minimum-object-size").map(|x| x),
+        rules: v.all("Rule").map(r_lifecycle_rule),
+        transition_default_minimum_object_size: r.header("x-amz-transition-default-minimum-object-size"),
     })
 }
 
@@ -1186,7 +1186,7 @@ pub fn get_bucket_logging(c: aws.Client, bucket: Str, expected_bucket_owner: Opt
     let r = c.send(call_get_bucket_logging(bucket, expected_bucket_owner))?
     let v = aws.read_xml(r, "s3 GetBucketLogging")?
     Ok(GetBucketLoggingOutput {
-        logging_enabled: v.child("LoggingEnabled").map(|x| r_logging_enabled(x)),
+        logging_enabled: v.child("LoggingEnabled").map(r_logging_enabled),
     })
 }
 
@@ -1265,10 +1265,10 @@ pub fn get_bucket_notification_configuration(c: aws.Client, bucket: Str, expecte
     let r = c.send(call_get_bucket_notification_configuration(bucket, expected_bucket_owner))?
     let v = aws.read_xml(r, "s3 GetBucketNotificationConfiguration")?
     Ok(NotificationConfiguration {
-        topic_configurations: v.all("TopicConfiguration").map(|x| r_topic_configuration(x)),
-        queue_configurations: v.all("QueueConfiguration").map(|x| r_queue_configuration(x)),
-        lambda_function_configurations: v.all("CloudFunctionConfiguration").map(|x| r_lambda_function_configuration(x)),
-        event_bridge_configuration: v.child("EventBridgeConfiguration").map(|x| r_event_bridge_configuration(x)),
+        topic_configurations: v.all("TopicConfiguration").map(r_topic_configuration),
+        queue_configurations: v.all("QueueConfiguration").map(r_queue_configuration),
+        lambda_function_configurations: v.all("CloudFunctionConfiguration").map(r_lambda_function_configuration),
+        event_bridge_configuration: v.child("EventBridgeConfiguration").map(r_event_bridge_configuration),
     })
 }
 
@@ -1381,7 +1381,7 @@ pub fn get_bucket_tagging(c: aws.Client, bucket: Str, expected_bucket_owner: Opt
     let r = c.send(call_get_bucket_tagging(bucket, expected_bucket_owner))?
     let v = aws.read_xml(r, "s3 GetBucketTagging")?
     Ok(GetBucketTaggingOutput {
-        tag_set: (v.child("TagSet") ?? xml.nothing()).all("Tag").map(|x| r_tag(x)),
+        tag_set: (v.child("TagSet") ?? xml.nothing()).all("Tag").map(r_tag),
     })
 }
 
@@ -1420,10 +1420,10 @@ pub fn get_bucket_website(c: aws.Client, bucket: Str, expected_bucket_owner: Opt
     let r = c.send(call_get_bucket_website(bucket, expected_bucket_owner))?
     let v = aws.read_xml(r, "s3 GetBucketWebsite")?
     Ok(GetBucketWebsiteOutput {
-        redirect_all_requests_to: v.child("RedirectAllRequestsTo").map(|x| r_redirect_all_requests_to(x)),
-        index_document: v.child("IndexDocument").map(|x| r_index_document(x)),
-        error_document: v.child("ErrorDocument").map(|x| r_error_document(x)),
-        routing_rules: (v.child("RoutingRules") ?? xml.nothing()).all("RoutingRule").map(|x| r_routing_rule(x)),
+        redirect_all_requests_to: v.child("RedirectAllRequestsTo").map(r_redirect_all_requests_to),
+        index_document: v.child("IndexDocument").map(r_index_document),
+        error_document: v.child("ErrorDocument").map(r_error_document),
+        routing_rules: (v.child("RoutingRules") ?? xml.nothing()).all("RoutingRule").map(r_routing_rule),
     })
 }
 
@@ -1446,48 +1446,48 @@ pub fn get_object(c: aws.Client, bucket: Str, key: Str, if_match: Option[Str] = 
     Ok(GetObjectOutput {
         body: r.body.to_bytes(),
         delete_marker: r.header("x-amz-delete-marker").map(|x| x == "true"),
-        accept_ranges: r.header("accept-ranges").map(|x| x),
-        expiration: r.header("x-amz-expiration").map(|x| x),
-        restore: r.header("x-amz-restore").map(|x| x),
-        last_modified: r.header("last-modified").map(|x| aws.from_date(x)),
+        accept_ranges: r.header("accept-ranges"),
+        expiration: r.header("x-amz-expiration"),
+        restore: r.header("x-amz-restore"),
+        last_modified: r.header("last-modified").map(aws.from_date),
         content_length: r.header("content-length").map(|x| x.parse_int() ?? 0),
-        etag: r.header("etag").map(|x| x),
-        checksum_crc32: r.header("x-amz-checksum-crc32").map(|x| x),
-        checksum_crc32_c: r.header("x-amz-checksum-crc32c").map(|x| x),
-        checksum_crc64_nvme: r.header("x-amz-checksum-crc64nvme").map(|x| x),
-        checksum_sha1: r.header("x-amz-checksum-sha1").map(|x| x),
-        checksum_sha256: r.header("x-amz-checksum-sha256").map(|x| x),
-        checksum_sha512: r.header("x-amz-checksum-sha512").map(|x| x),
-        checksum_md5: r.header("x-amz-checksum-md5").map(|x| x),
-        checksum_xxhash64: r.header("x-amz-checksum-xxhash64").map(|x| x),
-        checksum_xxhash3: r.header("x-amz-checksum-xxhash3").map(|x| x),
-        checksum_xxhash128: r.header("x-amz-checksum-xxhash128").map(|x| x),
-        checksum_type: r.header("x-amz-checksum-type").map(|x| x),
+        etag: r.header("etag"),
+        checksum_crc32: r.header("x-amz-checksum-crc32"),
+        checksum_crc32_c: r.header("x-amz-checksum-crc32c"),
+        checksum_crc64_nvme: r.header("x-amz-checksum-crc64nvme"),
+        checksum_sha1: r.header("x-amz-checksum-sha1"),
+        checksum_sha256: r.header("x-amz-checksum-sha256"),
+        checksum_sha512: r.header("x-amz-checksum-sha512"),
+        checksum_md5: r.header("x-amz-checksum-md5"),
+        checksum_xxhash64: r.header("x-amz-checksum-xxhash64"),
+        checksum_xxhash3: r.header("x-amz-checksum-xxhash3"),
+        checksum_xxhash128: r.header("x-amz-checksum-xxhash128"),
+        checksum_type: r.header("x-amz-checksum-type"),
         missing_meta: r.header("x-amz-missing-meta").map(|x| x.parse_int() ?? 0),
-        version_id: r.header("x-amz-version-id").map(|x| x),
-        cache_control: r.header("cache-control").map(|x| x),
-        content_disposition: r.header("content-disposition").map(|x| x),
-        content_encoding: r.header("content-encoding").map(|x| x),
-        content_language: r.header("content-language").map(|x| x),
-        content_range: r.header("content-range").map(|x| x),
-        content_type: r.header("content-type").map(|x| x),
-        expires: r.header("expires").map(|x| x),
-        website_redirect_location: r.header("x-amz-website-redirect-location").map(|x| x),
-        server_side_encryption: r.header("x-amz-server-side-encryption").map(|x| x),
+        version_id: r.header("x-amz-version-id"),
+        cache_control: r.header("cache-control"),
+        content_disposition: r.header("content-disposition"),
+        content_encoding: r.header("content-encoding"),
+        content_language: r.header("content-language"),
+        content_range: r.header("content-range"),
+        content_type: r.header("content-type"),
+        expires: r.header("expires"),
+        website_redirect_location: r.header("x-amz-website-redirect-location"),
+        server_side_encryption: r.header("x-amz-server-side-encryption"),
         metadata: aws.prefixed(r, "x-amz-meta-"),
-        sse_customer_algorithm: r.header("x-amz-server-side-encryption-customer-algorithm").map(|x| x),
-        sse_customer_key_md5: r.header("x-amz-server-side-encryption-customer-key-md5").map(|x| x),
-        ssekms_key_id: r.header("x-amz-server-side-encryption-aws-kms-key-id").map(|x| secret.hide(x)),
+        sse_customer_algorithm: r.header("x-amz-server-side-encryption-customer-algorithm"),
+        sse_customer_key_md5: r.header("x-amz-server-side-encryption-customer-key-md5"),
+        ssekms_key_id: r.header("x-amz-server-side-encryption-aws-kms-key-id").map(secret.hide),
         bucket_key_enabled: r.header("x-amz-server-side-encryption-bucket-key-enabled").map(|x| x == "true"),
-        storage_class: r.header("x-amz-storage-class").map(|x| x),
-        request_charged: r.header("x-amz-request-charged").map(|x| x),
-        replication_status: r.header("x-amz-replication-status").map(|x| x),
+        storage_class: r.header("x-amz-storage-class"),
+        request_charged: r.header("x-amz-request-charged"),
+        replication_status: r.header("x-amz-replication-status"),
         parts_count: r.header("x-amz-mp-parts-count").map(|x| x.parse_int() ?? 0),
         tag_count: r.header("x-amz-tagging-count").map(|x| x.parse_int() ?? 0),
-        object_lock_mode: r.header("x-amz-object-lock-mode").map(|x| x),
-        object_lock_retain_until_date: r.header("x-amz-object-lock-retain-until-date").map(|x| aws.from_date(x)),
-        object_lock_legal_hold_status: r.header("x-amz-object-lock-legal-hold").map(|x| x),
-        object_lock_event_hold: r.header("x-amz-object-lock-event-hold").map(|x| x),
+        object_lock_mode: r.header("x-amz-object-lock-mode"),
+        object_lock_retain_until_date: r.header("x-amz-object-lock-retain-until-date").map(aws.from_date),
+        object_lock_legal_hold_status: r.header("x-amz-object-lock-legal-hold"),
+        object_lock_event_hold: r.header("x-amz-object-lock-event-hold"),
         object_lock_event_hold_duration_days: r.header("x-amz-object-lock-event-hold-duration-days").map(|x| x.parse_int() ?? 0),
         object_lock_event_hold_duration_years: r.header("x-amz-object-lock-event-hold-duration-years").map(|x| x.parse_int() ?? 0),
     })
@@ -1569,9 +1569,9 @@ pub fn get_object_acl(c: aws.Client, bucket: Str, key: Str, version_id: Option[S
     let r = c.send(call_get_object_acl(bucket, key, version_id, request_payer, expected_bucket_owner))?
     let v = aws.read_xml(r, "s3 GetObjectAcl")?
     Ok(GetObjectAclOutput {
-        owner: v.child("Owner").map(|x| r_owner(x)),
-        grants: (v.child("AccessControlList") ?? xml.nothing()).all("Grant").map(|x| r_grant(x)),
-        request_charged: r.header("x-amz-request-charged").map(|x| x),
+        owner: v.child("Owner").map(r_owner),
+        grants: (v.child("AccessControlList") ?? xml.nothing()).all("Grant").map(r_grant),
+        request_charged: r.header("x-amz-request-charged"),
     })
 }
 
@@ -1599,24 +1599,24 @@ pub fn get_object_annotation(c: aws.Client, bucket: Str, key: Str, annotation_na
     let r = c.send(call_get_object_annotation(bucket, key, annotation_name, version_id, request_payer, expected_bucket_owner, checksum_mode))?
     Ok(GetObjectAnnotationOutput {
         annotation_payload: r.body.to_bytes(),
-        object_version_id: r.header("x-amz-object-version-id").map(|x| x),
-        last_modified: r.header("last-modified").map(|x| aws.from_date(x)),
+        object_version_id: r.header("x-amz-object-version-id"),
+        last_modified: r.header("last-modified").map(aws.from_date),
         content_length: r.header("content-length").map(|x| x.parse_int() ?? 0),
-        etag: r.header("etag").map(|x| x),
-        checksum_crc32: r.header("x-amz-checksum-crc32").map(|x| x),
-        checksum_crc32_c: r.header("x-amz-checksum-crc32c").map(|x| x),
-        checksum_crc64_nvme: r.header("x-amz-checksum-crc64nvme").map(|x| x),
-        checksum_sha1: r.header("x-amz-checksum-sha1").map(|x| x),
-        checksum_sha256: r.header("x-amz-checksum-sha256").map(|x| x),
-        checksum_sha512: r.header("x-amz-checksum-sha512").map(|x| x),
-        checksum_md5: r.header("x-amz-checksum-md5").map(|x| x),
-        checksum_xxhash64: r.header("x-amz-checksum-xxhash64").map(|x| x),
-        checksum_xxhash3: r.header("x-amz-checksum-xxhash3").map(|x| x),
-        checksum_xxhash128: r.header("x-amz-checksum-xxhash128").map(|x| x),
-        checksum_type: r.header("x-amz-checksum-type").map(|x| x),
-        server_side_encryption: r.header("x-amz-server-side-encryption").map(|x| x),
-        request_charged: r.header("x-amz-request-charged").map(|x| x),
-        replication_status: r.header("x-amz-replication-status").map(|x| x),
+        etag: r.header("etag"),
+        checksum_crc32: r.header("x-amz-checksum-crc32"),
+        checksum_crc32_c: r.header("x-amz-checksum-crc32c"),
+        checksum_crc64_nvme: r.header("x-amz-checksum-crc64nvme"),
+        checksum_sha1: r.header("x-amz-checksum-sha1"),
+        checksum_sha256: r.header("x-amz-checksum-sha256"),
+        checksum_sha512: r.header("x-amz-checksum-sha512"),
+        checksum_md5: r.header("x-amz-checksum-md5"),
+        checksum_xxhash64: r.header("x-amz-checksum-xxhash64"),
+        checksum_xxhash3: r.header("x-amz-checksum-xxhash3"),
+        checksum_xxhash128: r.header("x-amz-checksum-xxhash128"),
+        checksum_type: r.header("x-amz-checksum-type"),
+        server_side_encryption: r.header("x-amz-server-side-encryption"),
+        request_charged: r.header("x-amz-request-charged"),
+        replication_status: r.header("x-amz-replication-status"),
     })
 }
 
@@ -1649,12 +1649,12 @@ pub fn get_object_attributes(c: aws.Client, bucket: Str, key: Str, object_attrib
     let v = aws.read_xml(r, "s3 GetObjectAttributes")?
     Ok(GetObjectAttributesOutput {
         delete_marker: r.header("x-amz-delete-marker").map(|x| x == "true"),
-        last_modified: r.header("last-modified").map(|x| aws.from_date(x)),
-        version_id: r.header("x-amz-version-id").map(|x| x),
-        request_charged: r.header("x-amz-request-charged").map(|x| x),
+        last_modified: r.header("last-modified").map(aws.from_date),
+        version_id: r.header("x-amz-version-id"),
+        request_charged: r.header("x-amz-request-charged"),
         etag: v.child("ETag").map(|x| x.text),
-        checksum: v.child("Checksum").map(|x| r_checksum(x)),
-        object_parts: v.child("ObjectParts").map(|x| r_get_object_attributes_parts(x)),
+        checksum: v.child("Checksum").map(r_checksum),
+        object_parts: v.child("ObjectParts").map(r_get_object_attributes_parts),
         storage_class: v.child("StorageClass").map(|x| x.text),
         object_size: v.child("ObjectSize").map(|x| x.text.parse_int() ?? 0),
     })
@@ -1668,7 +1668,7 @@ fn call_get_object_attributes(bucket: Str, key: Str, object_attributes: List[Str
     let body = bytes([])
     let mut h: List[(Str, Str)] = []
     if !object_attributes.is_empty() {
-        h.push(("x-amz-object-attributes", object_attributes.map(|x| x).join(",")))
+        h.push(("x-amz-object-attributes", object_attributes.join(",")))
     }
     if let Some(x) = max_parts {
         h.push(("x-amz-max-parts", "{x}"))
@@ -1771,8 +1771,8 @@ pub fn get_object_tagging(c: aws.Client, bucket: Str, key: Str, version_id: Opti
     let r = c.send(call_get_object_tagging(bucket, key, version_id, expected_bucket_owner, request_payer))?
     let v = aws.read_xml(r, "s3 GetObjectTagging")?
     Ok(GetObjectTaggingOutput {
-        version_id: r.header("x-amz-version-id").map(|x| x),
-        tag_set: (v.child("TagSet") ?? xml.nothing()).all("Tag").map(|x| r_tag(x)),
+        version_id: r.header("x-amz-version-id"),
+        tag_set: (v.child("TagSet") ?? xml.nothing()).all("Tag").map(r_tag),
     })
 }
 
@@ -1798,7 +1798,7 @@ pub fn get_object_torrent(c: aws.Client, bucket: Str, key: Str, request_payer: O
     let r = c.send(call_get_object_torrent(bucket, key, request_payer, expected_bucket_owner))?
     Ok(GetObjectTorrentOutput {
         body: r.body.to_bytes(),
-        request_charged: r.header("x-amz-request-charged").map(|x| x),
+        request_charged: r.header("x-amz-request-charged"),
     })
 }
 
@@ -1840,10 +1840,10 @@ fn call_get_public_access_block(bucket: Str, expected_bucket_owner: Option[Str])
 pub fn head_bucket(c: aws.Client, bucket: Str, expected_bucket_owner: Option[Str] = None) -> Result[HeadBucketOutput, aws.Failure] {
     let r = c.send(call_head_bucket(bucket, expected_bucket_owner))?
     Ok(HeadBucketOutput {
-        bucket_arn: r.header("x-amz-bucket-arn").map(|x| x),
-        bucket_location_type: r.header("x-amz-bucket-location-type").map(|x| x),
-        bucket_location_name: r.header("x-amz-bucket-location-name").map(|x| x),
-        bucket_region: r.header("x-amz-bucket-region").map(|x| x),
+        bucket_arn: r.header("x-amz-bucket-arn"),
+        bucket_location_type: r.header("x-amz-bucket-location-type"),
+        bucket_location_name: r.header("x-amz-bucket-location-name"),
+        bucket_region: r.header("x-amz-bucket-region"),
         access_point_alias: r.header("x-amz-access-point-alias").map(|x| x == "true"),
     })
 }
@@ -1867,49 +1867,49 @@ pub fn head_object(c: aws.Client, bucket: Str, key: Str, if_match: Option[Str] =
     let r = c.send(call_head_object(bucket, key, if_match, if_modified_since, if_none_match, if_unmodified_since, range, response_cache_control, response_content_disposition, response_content_encoding, response_content_language, response_content_type, response_expires, version_id, sse_customer_algorithm, sse_customer_key, sse_customer_key_md5, request_payer, part_number, expected_bucket_owner, checksum_mode))?
     Ok(HeadObjectOutput {
         delete_marker: r.header("x-amz-delete-marker").map(|x| x == "true"),
-        accept_ranges: r.header("accept-ranges").map(|x| x),
-        expiration: r.header("x-amz-expiration").map(|x| x),
-        restore: r.header("x-amz-restore").map(|x| x),
-        archive_status: r.header("x-amz-archive-status").map(|x| x),
-        last_modified: r.header("last-modified").map(|x| aws.from_date(x)),
+        accept_ranges: r.header("accept-ranges"),
+        expiration: r.header("x-amz-expiration"),
+        restore: r.header("x-amz-restore"),
+        archive_status: r.header("x-amz-archive-status"),
+        last_modified: r.header("last-modified").map(aws.from_date),
         content_length: r.header("content-length").map(|x| x.parse_int() ?? 0),
-        checksum_crc32: r.header("x-amz-checksum-crc32").map(|x| x),
-        checksum_crc32_c: r.header("x-amz-checksum-crc32c").map(|x| x),
-        checksum_crc64_nvme: r.header("x-amz-checksum-crc64nvme").map(|x| x),
-        checksum_sha1: r.header("x-amz-checksum-sha1").map(|x| x),
-        checksum_sha256: r.header("x-amz-checksum-sha256").map(|x| x),
-        checksum_sha512: r.header("x-amz-checksum-sha512").map(|x| x),
-        checksum_md5: r.header("x-amz-checksum-md5").map(|x| x),
-        checksum_xxhash64: r.header("x-amz-checksum-xxhash64").map(|x| x),
-        checksum_xxhash3: r.header("x-amz-checksum-xxhash3").map(|x| x),
-        checksum_xxhash128: r.header("x-amz-checksum-xxhash128").map(|x| x),
-        checksum_type: r.header("x-amz-checksum-type").map(|x| x),
-        etag: r.header("etag").map(|x| x),
+        checksum_crc32: r.header("x-amz-checksum-crc32"),
+        checksum_crc32_c: r.header("x-amz-checksum-crc32c"),
+        checksum_crc64_nvme: r.header("x-amz-checksum-crc64nvme"),
+        checksum_sha1: r.header("x-amz-checksum-sha1"),
+        checksum_sha256: r.header("x-amz-checksum-sha256"),
+        checksum_sha512: r.header("x-amz-checksum-sha512"),
+        checksum_md5: r.header("x-amz-checksum-md5"),
+        checksum_xxhash64: r.header("x-amz-checksum-xxhash64"),
+        checksum_xxhash3: r.header("x-amz-checksum-xxhash3"),
+        checksum_xxhash128: r.header("x-amz-checksum-xxhash128"),
+        checksum_type: r.header("x-amz-checksum-type"),
+        etag: r.header("etag"),
         missing_meta: r.header("x-amz-missing-meta").map(|x| x.parse_int() ?? 0),
-        version_id: r.header("x-amz-version-id").map(|x| x),
-        cache_control: r.header("cache-control").map(|x| x),
-        content_disposition: r.header("content-disposition").map(|x| x),
-        content_encoding: r.header("content-encoding").map(|x| x),
-        content_language: r.header("content-language").map(|x| x),
-        content_type: r.header("content-type").map(|x| x),
-        content_range: r.header("content-range").map(|x| x),
-        expires: r.header("expires").map(|x| x),
-        website_redirect_location: r.header("x-amz-website-redirect-location").map(|x| x),
-        server_side_encryption: r.header("x-amz-server-side-encryption").map(|x| x),
+        version_id: r.header("x-amz-version-id"),
+        cache_control: r.header("cache-control"),
+        content_disposition: r.header("content-disposition"),
+        content_encoding: r.header("content-encoding"),
+        content_language: r.header("content-language"),
+        content_type: r.header("content-type"),
+        content_range: r.header("content-range"),
+        expires: r.header("expires"),
+        website_redirect_location: r.header("x-amz-website-redirect-location"),
+        server_side_encryption: r.header("x-amz-server-side-encryption"),
         metadata: aws.prefixed(r, "x-amz-meta-"),
-        sse_customer_algorithm: r.header("x-amz-server-side-encryption-customer-algorithm").map(|x| x),
-        sse_customer_key_md5: r.header("x-amz-server-side-encryption-customer-key-md5").map(|x| x),
-        ssekms_key_id: r.header("x-amz-server-side-encryption-aws-kms-key-id").map(|x| secret.hide(x)),
+        sse_customer_algorithm: r.header("x-amz-server-side-encryption-customer-algorithm"),
+        sse_customer_key_md5: r.header("x-amz-server-side-encryption-customer-key-md5"),
+        ssekms_key_id: r.header("x-amz-server-side-encryption-aws-kms-key-id").map(secret.hide),
         bucket_key_enabled: r.header("x-amz-server-side-encryption-bucket-key-enabled").map(|x| x == "true"),
-        storage_class: r.header("x-amz-storage-class").map(|x| x),
-        request_charged: r.header("x-amz-request-charged").map(|x| x),
-        replication_status: r.header("x-amz-replication-status").map(|x| x),
+        storage_class: r.header("x-amz-storage-class"),
+        request_charged: r.header("x-amz-request-charged"),
+        replication_status: r.header("x-amz-replication-status"),
         parts_count: r.header("x-amz-mp-parts-count").map(|x| x.parse_int() ?? 0),
         tag_count: r.header("x-amz-tagging-count").map(|x| x.parse_int() ?? 0),
-        object_lock_mode: r.header("x-amz-object-lock-mode").map(|x| x),
-        object_lock_retain_until_date: r.header("x-amz-object-lock-retain-until-date").map(|x| aws.from_date(x)),
-        object_lock_legal_hold_status: r.header("x-amz-object-lock-legal-hold").map(|x| x),
-        object_lock_event_hold: r.header("x-amz-object-lock-event-hold").map(|x| x),
+        object_lock_mode: r.header("x-amz-object-lock-mode"),
+        object_lock_retain_until_date: r.header("x-amz-object-lock-retain-until-date").map(aws.from_date),
+        object_lock_legal_hold_status: r.header("x-amz-object-lock-legal-hold"),
+        object_lock_event_hold: r.header("x-amz-object-lock-event-hold"),
         object_lock_event_hold_duration_days: r.header("x-amz-object-lock-event-hold-duration-days").map(|x| x.parse_int() ?? 0),
         object_lock_event_hold_duration_years: r.header("x-amz-object-lock-event-hold-duration-years").map(|x| x.parse_int() ?? 0),
     })
@@ -1987,7 +1987,7 @@ pub fn list_bucket_analytics_configurations(c: aws.Client, bucket: Str, continua
         is_truncated: v.child("IsTruncated").map(|x| x.text == "true"),
         continuation_token: v.child("ContinuationToken").map(|x| x.text),
         next_continuation_token: v.child("NextContinuationToken").map(|x| x.text),
-        analytics_configuration_list: v.all("AnalyticsConfiguration").map(|x| r_analytics_configuration(x)),
+        analytics_configuration_list: v.all("AnalyticsConfiguration").map(r_analytics_configuration),
     })
 }
 
@@ -2012,7 +2012,7 @@ pub fn list_bucket_intelligent_tiering_configurations(c: aws.Client, bucket: Str
         is_truncated: v.child("IsTruncated").map(|x| x.text == "true"),
         continuation_token: v.child("ContinuationToken").map(|x| x.text),
         next_continuation_token: v.child("NextContinuationToken").map(|x| x.text),
-        intelligent_tiering_configuration_list: v.all("IntelligentTieringConfiguration").map(|x| r_intelligent_tiering_configuration(x)),
+        intelligent_tiering_configuration_list: v.all("IntelligentTieringConfiguration").map(r_intelligent_tiering_configuration),
     })
 }
 
@@ -2035,7 +2035,7 @@ pub fn list_bucket_inventory_configurations(c: aws.Client, bucket: Str, continua
     let v = aws.read_xml(r, "s3 ListBucketInventoryConfigurations")?
     Ok(ListBucketInventoryConfigurationsOutput {
         continuation_token: v.child("ContinuationToken").map(|x| x.text),
-        inventory_configuration_list: v.all("InventoryConfiguration").map(|x| r_inventory_configuration(x)),
+        inventory_configuration_list: v.all("InventoryConfiguration").map(r_inventory_configuration),
         is_truncated: v.child("IsTruncated").map(|x| x.text == "true"),
         next_continuation_token: v.child("NextContinuationToken").map(|x| x.text),
     })
@@ -2062,7 +2062,7 @@ pub fn list_bucket_metrics_configurations(c: aws.Client, bucket: Str, continuati
         is_truncated: v.child("IsTruncated").map(|x| x.text == "true"),
         continuation_token: v.child("ContinuationToken").map(|x| x.text),
         next_continuation_token: v.child("NextContinuationToken").map(|x| x.text),
-        metrics_configuration_list: v.all("MetricsConfiguration").map(|x| r_metrics_configuration(x)),
+        metrics_configuration_list: v.all("MetricsConfiguration").map(r_metrics_configuration),
     })
 }
 
@@ -2084,8 +2084,8 @@ pub fn list_buckets(c: aws.Client, max_buckets: Option[Int] = None, continuation
     let r = c.send(call_list_buckets(max_buckets, continuation_token, prefix, bucket_region))?
     let v = aws.read_xml(r, "s3 ListBuckets")?
     Ok(ListBucketsOutput {
-        buckets: (v.child("Buckets") ?? xml.nothing()).all("Bucket").map(|x| r_bucket(x)),
-        owner: v.child("Owner").map(|x| r_owner(x)),
+        buckets: (v.child("Buckets") ?? xml.nothing()).all("Bucket").map(r_bucket),
+        owner: v.child("Owner").map(r_owner),
         continuation_token: v.child("ContinuationToken").map(|x| x.text),
         prefix: v.child("Prefix").map(|x| x.text),
     })
@@ -2116,7 +2116,7 @@ pub fn list_directory_buckets(c: aws.Client, continuation_token: Option[Str] = N
     let r = c.send(call_list_directory_buckets(continuation_token, max_directory_buckets))?
     let v = aws.read_xml(r, "s3 ListDirectoryBuckets")?
     Ok(ListDirectoryBucketsOutput {
-        buckets: (v.child("Buckets") ?? xml.nothing()).all("Bucket").map(|x| r_bucket(x)),
+        buckets: (v.child("Buckets") ?? xml.nothing()).all("Bucket").map(r_bucket),
         continuation_token: v.child("ContinuationToken").map(|x| x.text),
     })
 }
@@ -2150,10 +2150,10 @@ pub fn list_multipart_uploads(c: aws.Client, bucket: Str, delimiter: Option[Str]
         next_upload_id_marker: v.child("NextUploadIdMarker").map(|x| x.text),
         max_uploads: v.child("MaxUploads").map(|x| x.text.parse_int() ?? 0),
         is_truncated: v.child("IsTruncated").map(|x| x.text == "true"),
-        uploads: v.all("Upload").map(|x| r_multipart_upload(x)),
-        common_prefixes: v.all("CommonPrefixes").map(|x| r_common_prefix(x)),
+        uploads: v.all("Upload").map(r_multipart_upload),
+        common_prefixes: v.all("CommonPrefixes").map(r_common_prefix),
         encoding_type: v.child("EncodingType").map(|x| x.text),
-        request_charged: r.header("x-amz-request-charged").map(|x| x),
+        request_charged: r.header("x-amz-request-charged"),
     })
 }
 
@@ -2195,16 +2195,16 @@ pub fn list_object_annotations(c: aws.Client, bucket: Str, key: Str, version_id:
     let r = c.send(call_list_object_annotations(bucket, key, version_id, max_annotation_results, annotation_prefix, continuation_token, request_payer, expected_bucket_owner))?
     let v = aws.read_xml(r, "s3 ListObjectAnnotations")?
     Ok(ListObjectAnnotationsOutput {
-        annotations: (v.child("Annotations") ?? xml.nothing()).all("AnnotationEntry").map(|x| r_annotation_entry(x)),
+        annotations: (v.child("Annotations") ?? xml.nothing()).all("AnnotationEntry").map(r_annotation_entry),
         bucket: v.child("Bucket").map(|x| x.text),
         key: v.child("Key").map(|x| x.text),
-        object_version_id: r.header("x-amz-object-version-id").map(|x| x),
+        object_version_id: r.header("x-amz-object-version-id"),
         annotation_prefix: v.child("AnnotationPrefix").map(|x| x.text),
         max_annotation_results: v.child("MaxAnnotationResults").map(|x| x.text.parse_int() ?? 0),
         annotation_count: v.child("AnnotationCount").map(|x| x.text.parse_int() ?? 0),
         continuation_token: v.child("ContinuationToken").map(|x| x.text),
         next_continuation_token: v.child("NextContinuationToken").map(|x| x.text),
-        request_charged: r.header("x-amz-request-charged").map(|x| x),
+        request_charged: r.header("x-amz-request-charged"),
     })
 }
 
@@ -2245,15 +2245,15 @@ pub fn list_object_versions(c: aws.Client, bucket: Str, delimiter: Option[Str] =
         version_id_marker: v.child("VersionIdMarker").map(|x| x.text),
         next_key_marker: v.child("NextKeyMarker").map(|x| x.text),
         next_version_id_marker: v.child("NextVersionIdMarker").map(|x| x.text),
-        versions: v.all("Version").map(|x| r_object_version(x)),
-        delete_markers: v.all("DeleteMarker").map(|x| r_delete_marker_entry(x)),
+        versions: v.all("Version").map(r_object_version),
+        delete_markers: v.all("DeleteMarker").map(r_delete_marker_entry),
         name: v.child("Name").map(|x| x.text),
         prefix: v.child("Prefix").map(|x| x.text),
         delimiter: v.child("Delimiter").map(|x| x.text),
         max_keys: v.child("MaxKeys").map(|x| x.text.parse_int() ?? 0),
-        common_prefixes: v.all("CommonPrefixes").map(|x| r_common_prefix(x)),
+        common_prefixes: v.all("CommonPrefixes").map(r_common_prefix),
         encoding_type: v.child("EncodingType").map(|x| x.text),
-        request_charged: r.header("x-amz-request-charged").map(|x| x),
+        request_charged: r.header("x-amz-request-charged"),
     })
 }
 
@@ -2286,7 +2286,7 @@ fn call_list_object_versions(bucket: Str, delimiter: Option[Str], encoding_type:
         h.push(("x-amz-request-payer", x))
     }
     if !optional_object_attributes.is_empty() {
-        h.push(("x-amz-optional-object-attributes", optional_object_attributes.map(|x| x).join(",")))
+        h.push(("x-amz-optional-object-attributes", optional_object_attributes.join(",")))
     }
     { aws.call("s3", "s3", "ListObjectVersions", "GET", "/") with query: q, headers: h, body, bucket, whole: true }
 }
@@ -2302,14 +2302,14 @@ pub fn list_objects(c: aws.Client, bucket: Str, delimiter: Option[Str] = None, e
         is_truncated: v.child("IsTruncated").map(|x| x.text == "true"),
         marker: v.child("Marker").map(|x| x.text),
         next_marker: v.child("NextMarker").map(|x| x.text),
-        contents: v.all("Contents").map(|x| r_object(x)),
+        contents: v.all("Contents").map(r_object),
         name: v.child("Name").map(|x| x.text),
         prefix: v.child("Prefix").map(|x| x.text),
         delimiter: v.child("Delimiter").map(|x| x.text),
         max_keys: v.child("MaxKeys").map(|x| x.text.parse_int() ?? 0),
-        common_prefixes: v.all("CommonPrefixes").map(|x| r_common_prefix(x)),
+        common_prefixes: v.all("CommonPrefixes").map(r_common_prefix),
         encoding_type: v.child("EncodingType").map(|x| x.text),
-        request_charged: r.header("x-amz-request-charged").map(|x| x),
+        request_charged: r.header("x-amz-request-charged"),
     })
 }
 
@@ -2339,7 +2339,7 @@ fn call_list_objects(bucket: Str, delimiter: Option[Str], encoding_type: Option[
         h.push(("x-amz-expected-bucket-owner", x))
     }
     if !optional_object_attributes.is_empty() {
-        h.push(("x-amz-optional-object-attributes", optional_object_attributes.map(|x| x).join(",")))
+        h.push(("x-amz-optional-object-attributes", optional_object_attributes.join(",")))
     }
     { aws.call("s3", "s3", "ListObjects", "GET", "/") with query: q, headers: h, body, bucket, whole: true }
 }
@@ -2354,18 +2354,18 @@ pub fn list_objects_v2(c: aws.Client, bucket: Str, delimiter: Option[Str] = None
     let v = aws.read_xml(r, "s3 ListObjectsV2")?
     Ok(ListObjectsV2Output {
         is_truncated: v.child("IsTruncated").map(|x| x.text == "true"),
-        contents: v.all("Contents").map(|x| r_object(x)),
+        contents: v.all("Contents").map(r_object),
         name: v.child("Name").map(|x| x.text),
         prefix: v.child("Prefix").map(|x| x.text),
         delimiter: v.child("Delimiter").map(|x| x.text),
         max_keys: v.child("MaxKeys").map(|x| x.text.parse_int() ?? 0),
-        common_prefixes: v.all("CommonPrefixes").map(|x| r_common_prefix(x)),
+        common_prefixes: v.all("CommonPrefixes").map(r_common_prefix),
         encoding_type: v.child("EncodingType").map(|x| x.text),
         key_count: v.child("KeyCount").map(|x| x.text.parse_int() ?? 0),
         continuation_token: v.child("ContinuationToken").map(|x| x.text),
         next_continuation_token: v.child("NextContinuationToken").map(|x| x.text),
         start_after: v.child("StartAfter").map(|x| x.text),
-        request_charged: r.header("x-amz-request-charged").map(|x| x),
+        request_charged: r.header("x-amz-request-charged"),
     })
 }
 
@@ -2401,7 +2401,7 @@ fn call_list_objects_v2(bucket: Str, delimiter: Option[Str], encoding_type: Opti
         h.push(("x-amz-expected-bucket-owner", x))
     }
     if !optional_object_attributes.is_empty() {
-        h.push(("x-amz-optional-object-attributes", optional_object_attributes.map(|x| x).join(",")))
+        h.push(("x-amz-optional-object-attributes", optional_object_attributes.join(",")))
     }
     { aws.call("s3", "s3", "ListObjectsV2", "GET", "/") with query: q, headers: h, body, bucket, whole: true }
 }
@@ -2412,8 +2412,8 @@ pub fn list_parts(c: aws.Client, bucket: Str, key: Str, upload_id: Str, max_part
     let r = c.send(call_list_parts(bucket, key, upload_id, max_parts, part_number_marker, request_payer, expected_bucket_owner, sse_customer_algorithm, sse_customer_key, sse_customer_key_md5))?
     let v = aws.read_xml(r, "s3 ListParts")?
     Ok(ListPartsOutput {
-        abort_date: r.header("x-amz-abort-date").map(|x| aws.from_date(x)),
-        abort_rule_id: r.header("x-amz-abort-rule-id").map(|x| x),
+        abort_date: r.header("x-amz-abort-date").map(aws.from_date),
+        abort_rule_id: r.header("x-amz-abort-rule-id"),
         bucket: v.child("Bucket").map(|x| x.text),
         key: v.child("Key").map(|x| x.text),
         upload_id: v.child("UploadId").map(|x| x.text),
@@ -2421,11 +2421,11 @@ pub fn list_parts(c: aws.Client, bucket: Str, key: Str, upload_id: Str, max_part
         next_part_number_marker: v.child("NextPartNumberMarker").map(|x| x.text),
         max_parts: v.child("MaxParts").map(|x| x.text.parse_int() ?? 0),
         is_truncated: v.child("IsTruncated").map(|x| x.text == "true"),
-        parts: v.all("Part").map(|x| r_part(x)),
-        initiator: v.child("Initiator").map(|x| r_initiator(x)),
-        owner: v.child("Owner").map(|x| r_owner(x)),
+        parts: v.all("Part").map(r_part),
+        initiator: v.child("Initiator").map(r_initiator),
+        owner: v.child("Owner").map(r_owner),
         storage_class: v.child("StorageClass").map(|x| x.text),
-        request_charged: r.header("x-amz-request-charged").map(|x| x),
+        request_charged: r.header("x-amz-request-charged"),
         checksum_algorithm: v.child("ChecksumAlgorithm").map(|x| x.text),
         checksum_type: v.child("ChecksumType").map(|x| x.text),
     })
@@ -2665,7 +2665,7 @@ fn call_put_bucket_inventory_configuration(bucket: Str, id: Str, inventory_confi
 pub fn put_bucket_lifecycle_configuration(c: aws.Client, bucket: Str, checksum_algorithm: Option[Str] = None, lifecycle_configuration: Option[BucketLifecycleConfiguration] = None, expected_bucket_owner: Option[Str] = None, transition_default_minimum_object_size: Option[Str] = None) -> Result[PutBucketLifecycleConfigurationOutput, aws.Failure] {
     let r = c.send(call_put_bucket_lifecycle_configuration(bucket, checksum_algorithm, lifecycle_configuration, expected_bucket_owner, transition_default_minimum_object_size))?
     Ok(PutBucketLifecycleConfigurationOutput {
-        transition_default_minimum_object_size: r.header("x-amz-transition-default-minimum-object-size").map(|x| x),
+        transition_default_minimum_object_size: r.header("x-amz-transition-default-minimum-object-size"),
     })
 }
 
@@ -2961,28 +2961,28 @@ fn call_put_bucket_website(bucket: Str, website_configuration: WebsiteConfigurat
 pub fn put_object(c: aws.Client, bucket: Str, key: Str, body: Bytes, acl: Option[Str] = None, cache_control: Option[Str] = None, content_disposition: Option[Str] = None, content_encoding: Option[Str] = None, content_language: Option[Str] = None, content_md5: Option[Str] = None, content_type: Option[Str] = None, checksum_algorithm: Option[Str] = None, checksum_crc32: Option[Str] = None, checksum_crc32_c: Option[Str] = None, checksum_crc64_nvme: Option[Str] = None, checksum_sha1: Option[Str] = None, checksum_sha256: Option[Str] = None, checksum_sha512: Option[Str] = None, checksum_md5: Option[Str] = None, checksum_xxhash64: Option[Str] = None, checksum_xxhash3: Option[Str] = None, checksum_xxhash128: Option[Str] = None, expires: Option[Str] = None, if_match: Option[Str] = None, if_none_match: Option[Str] = None, grant_full_control: Option[Str] = None, grant_read: Option[Str] = None, grant_read_acp: Option[Str] = None, grant_write_acp: Option[Str] = None, write_offset_bytes: Option[Int] = None, metadata: List[(Str, Str)] = [], server_side_encryption: Option[Str] = None, storage_class: Option[Str] = None, website_redirect_location: Option[Str] = None, sse_customer_algorithm: Option[Str] = None, sse_customer_key: Option[secret.Secret[Str]] = None, sse_customer_key_md5: Option[Str] = None, ssekms_key_id: Option[secret.Secret[Str]] = None, ssekms_encryption_context: Option[secret.Secret[Str]] = None, bucket_key_enabled: Option[Bool] = None, request_payer: Option[Str] = None, tagging: Option[Str] = None, object_lock_mode: Option[Str] = None, object_lock_retain_until_date: Option[Int[ms]] = None, object_lock_legal_hold_status: Option[Str] = None, object_lock_event_hold: Option[Str] = None, object_lock_event_hold_duration_days: Option[Int] = None, object_lock_event_hold_duration_years: Option[Int] = None, expected_bucket_owner: Option[Str] = None) -> Result[PutObjectOutput, aws.Failure] {
     let r = c.send(call_put_object(bucket, key, body, acl, cache_control, content_disposition, content_encoding, content_language, content_md5, content_type, checksum_algorithm, checksum_crc32, checksum_crc32_c, checksum_crc64_nvme, checksum_sha1, checksum_sha256, checksum_sha512, checksum_md5, checksum_xxhash64, checksum_xxhash3, checksum_xxhash128, expires, if_match, if_none_match, grant_full_control, grant_read, grant_read_acp, grant_write_acp, write_offset_bytes, metadata, server_side_encryption, storage_class, website_redirect_location, sse_customer_algorithm, sse_customer_key, sse_customer_key_md5, ssekms_key_id, ssekms_encryption_context, bucket_key_enabled, request_payer, tagging, object_lock_mode, object_lock_retain_until_date, object_lock_legal_hold_status, object_lock_event_hold, object_lock_event_hold_duration_days, object_lock_event_hold_duration_years, expected_bucket_owner))?
     Ok(PutObjectOutput {
-        expiration: r.header("x-amz-expiration").map(|x| x),
-        etag: r.header("etag").map(|x| x),
-        checksum_crc32: r.header("x-amz-checksum-crc32").map(|x| x),
-        checksum_crc32_c: r.header("x-amz-checksum-crc32c").map(|x| x),
-        checksum_crc64_nvme: r.header("x-amz-checksum-crc64nvme").map(|x| x),
-        checksum_sha1: r.header("x-amz-checksum-sha1").map(|x| x),
-        checksum_sha256: r.header("x-amz-checksum-sha256").map(|x| x),
-        checksum_sha512: r.header("x-amz-checksum-sha512").map(|x| x),
-        checksum_md5: r.header("x-amz-checksum-md5").map(|x| x),
-        checksum_xxhash64: r.header("x-amz-checksum-xxhash64").map(|x| x),
-        checksum_xxhash3: r.header("x-amz-checksum-xxhash3").map(|x| x),
-        checksum_xxhash128: r.header("x-amz-checksum-xxhash128").map(|x| x),
-        checksum_type: r.header("x-amz-checksum-type").map(|x| x),
-        server_side_encryption: r.header("x-amz-server-side-encryption").map(|x| x),
-        version_id: r.header("x-amz-version-id").map(|x| x),
-        sse_customer_algorithm: r.header("x-amz-server-side-encryption-customer-algorithm").map(|x| x),
-        sse_customer_key_md5: r.header("x-amz-server-side-encryption-customer-key-md5").map(|x| x),
-        ssekms_key_id: r.header("x-amz-server-side-encryption-aws-kms-key-id").map(|x| secret.hide(x)),
-        ssekms_encryption_context: r.header("x-amz-server-side-encryption-context").map(|x| secret.hide(x)),
+        expiration: r.header("x-amz-expiration"),
+        etag: r.header("etag"),
+        checksum_crc32: r.header("x-amz-checksum-crc32"),
+        checksum_crc32_c: r.header("x-amz-checksum-crc32c"),
+        checksum_crc64_nvme: r.header("x-amz-checksum-crc64nvme"),
+        checksum_sha1: r.header("x-amz-checksum-sha1"),
+        checksum_sha256: r.header("x-amz-checksum-sha256"),
+        checksum_sha512: r.header("x-amz-checksum-sha512"),
+        checksum_md5: r.header("x-amz-checksum-md5"),
+        checksum_xxhash64: r.header("x-amz-checksum-xxhash64"),
+        checksum_xxhash3: r.header("x-amz-checksum-xxhash3"),
+        checksum_xxhash128: r.header("x-amz-checksum-xxhash128"),
+        checksum_type: r.header("x-amz-checksum-type"),
+        server_side_encryption: r.header("x-amz-server-side-encryption"),
+        version_id: r.header("x-amz-version-id"),
+        sse_customer_algorithm: r.header("x-amz-server-side-encryption-customer-algorithm"),
+        sse_customer_key_md5: r.header("x-amz-server-side-encryption-customer-key-md5"),
+        ssekms_key_id: r.header("x-amz-server-side-encryption-aws-kms-key-id").map(secret.hide),
+        ssekms_encryption_context: r.header("x-amz-server-side-encryption-context").map(secret.hide),
         bucket_key_enabled: r.header("x-amz-server-side-encryption-bucket-key-enabled").map(|x| x == "true"),
         size: r.header("x-amz-object-size").map(|x| x.parse_int() ?? 0),
-        request_charged: r.header("x-amz-request-charged").map(|x| x),
+        request_charged: r.header("x-amz-request-charged"),
     })
 }
 
@@ -3142,7 +3142,7 @@ fn call_put_object(bucket: Str, key: Str, body: Bytes, acl: Option[Str], cache_c
 pub fn put_object_acl(c: aws.Client, bucket: Str, key: Str, acl: Option[Str] = None, access_control_policy: Option[AccessControlPolicy] = None, content_md5: Option[Str] = None, checksum_algorithm: Option[Str] = None, grant_full_control: Option[Str] = None, grant_read: Option[Str] = None, grant_read_acp: Option[Str] = None, grant_write: Option[Str] = None, grant_write_acp: Option[Str] = None, request_payer: Option[Str] = None, version_id: Option[Str] = None, expected_bucket_owner: Option[Str] = None) -> Result[PutObjectAclOutput, aws.Failure] {
     let r = c.send(call_put_object_acl(bucket, key, acl, access_control_policy, content_md5, checksum_algorithm, grant_full_control, grant_read, grant_read_acp, grant_write, grant_write_acp, request_payer, version_id, expected_bucket_owner))?
     Ok(PutObjectAclOutput {
-        request_charged: r.header("x-amz-request-charged").map(|x| x),
+        request_charged: r.header("x-amz-request-charged"),
     })
 }
 
@@ -3204,21 +3204,21 @@ pub fn put_object_annotation(c: aws.Client, bucket: Str, key: Str, annotation_na
     Ok(PutObjectAnnotationOutput {
         key: v.child("Key").map(|x| x.text),
         annotation_name: v.child("AnnotationName").map(|x| x.text),
-        object_version_id: r.header("x-amz-object-version-id").map(|x| x),
-        etag: r.header("etag").map(|x| x),
-        checksum_crc32: r.header("x-amz-checksum-crc32").map(|x| x),
-        checksum_crc32_c: r.header("x-amz-checksum-crc32c").map(|x| x),
-        checksum_crc64_nvme: r.header("x-amz-checksum-crc64nvme").map(|x| x),
-        checksum_sha1: r.header("x-amz-checksum-sha1").map(|x| x),
-        checksum_sha256: r.header("x-amz-checksum-sha256").map(|x| x),
-        checksum_sha512: r.header("x-amz-checksum-sha512").map(|x| x),
-        checksum_md5: r.header("x-amz-checksum-md5").map(|x| x),
-        checksum_xxhash64: r.header("x-amz-checksum-xxhash64").map(|x| x),
-        checksum_xxhash3: r.header("x-amz-checksum-xxhash3").map(|x| x),
-        checksum_xxhash128: r.header("x-amz-checksum-xxhash128").map(|x| x),
-        checksum_type: r.header("x-amz-checksum-type").map(|x| x),
-        server_side_encryption: r.header("x-amz-server-side-encryption").map(|x| x),
-        request_charged: r.header("x-amz-request-charged").map(|x| x),
+        object_version_id: r.header("x-amz-object-version-id"),
+        etag: r.header("etag"),
+        checksum_crc32: r.header("x-amz-checksum-crc32"),
+        checksum_crc32_c: r.header("x-amz-checksum-crc32c"),
+        checksum_crc64_nvme: r.header("x-amz-checksum-crc64nvme"),
+        checksum_sha1: r.header("x-amz-checksum-sha1"),
+        checksum_sha256: r.header("x-amz-checksum-sha256"),
+        checksum_sha512: r.header("x-amz-checksum-sha512"),
+        checksum_md5: r.header("x-amz-checksum-md5"),
+        checksum_xxhash64: r.header("x-amz-checksum-xxhash64"),
+        checksum_xxhash3: r.header("x-amz-checksum-xxhash3"),
+        checksum_xxhash128: r.header("x-amz-checksum-xxhash128"),
+        checksum_type: r.header("x-amz-checksum-type"),
+        server_side_encryption: r.header("x-amz-server-side-encryption"),
+        request_charged: r.header("x-amz-request-charged"),
     })
 }
 
@@ -3284,7 +3284,7 @@ fn call_put_object_annotation(bucket: Str, key: Str, annotation_name: Str, annot
 pub fn put_object_legal_hold(c: aws.Client, bucket: Str, key: Str, legal_hold: Option[ObjectLockLegalHold] = None, request_payer: Option[Str] = None, version_id: Option[Str] = None, content_md5: Option[Str] = None, checksum_algorithm: Option[Str] = None, expected_bucket_owner: Option[Str] = None) -> Result[PutObjectLegalHoldOutput, aws.Failure] {
     let r = c.send(call_put_object_legal_hold(bucket, key, legal_hold, request_payer, version_id, content_md5, checksum_algorithm, expected_bucket_owner))?
     Ok(PutObjectLegalHoldOutput {
-        request_charged: r.header("x-amz-request-charged").map(|x| x),
+        request_charged: r.header("x-amz-request-charged"),
     })
 }
 
@@ -3322,7 +3322,7 @@ fn call_put_object_legal_hold(bucket: Str, key: Str, legal_hold: Option[ObjectLo
 pub fn put_object_lock_configuration(c: aws.Client, bucket: Str, object_lock_configuration: Option[ObjectLockConfiguration] = None, request_payer: Option[Str] = None, token: Option[Str] = None, content_md5: Option[Str] = None, checksum_algorithm: Option[Str] = None, expected_bucket_owner: Option[Str] = None) -> Result[PutObjectLockConfigurationOutput, aws.Failure] {
     let r = c.send(call_put_object_lock_configuration(bucket, object_lock_configuration, request_payer, token, content_md5, checksum_algorithm, expected_bucket_owner))?
     Ok(PutObjectLockConfigurationOutput {
-        request_charged: r.header("x-amz-request-charged").map(|x| x),
+        request_charged: r.header("x-amz-request-charged"),
     })
 }
 
@@ -3360,7 +3360,7 @@ fn call_put_object_lock_configuration(bucket: Str, object_lock_configuration: Op
 pub fn put_object_retention(c: aws.Client, bucket: Str, key: Str, retention: Option[ObjectLockRetention] = None, request_payer: Option[Str] = None, version_id: Option[Str] = None, bypass_governance_retention: Option[Bool] = None, content_md5: Option[Str] = None, checksum_algorithm: Option[Str] = None, expected_bucket_owner: Option[Str] = None) -> Result[PutObjectRetentionOutput, aws.Failure] {
     let r = c.send(call_put_object_retention(bucket, key, retention, request_payer, version_id, bypass_governance_retention, content_md5, checksum_algorithm, expected_bucket_owner))?
     Ok(PutObjectRetentionOutput {
-        request_charged: r.header("x-amz-request-charged").map(|x| x),
+        request_charged: r.header("x-amz-request-charged"),
     })
 }
 
@@ -3401,7 +3401,7 @@ fn call_put_object_retention(bucket: Str, key: Str, retention: Option[ObjectLock
 pub fn put_object_tagging(c: aws.Client, bucket: Str, key: Str, tagging: Tagging, version_id: Option[Str] = None, content_md5: Option[Str] = None, checksum_algorithm: Option[Str] = None, expected_bucket_owner: Option[Str] = None, request_payer: Option[Str] = None) -> Result[PutObjectTaggingOutput, aws.Failure] {
     let r = c.send(call_put_object_tagging(bucket, key, tagging, version_id, content_md5, checksum_algorithm, expected_bucket_owner, request_payer))?
     Ok(PutObjectTaggingOutput {
-        version_id: r.header("x-amz-version-id").map(|x| x),
+        version_id: r.header("x-amz-version-id"),
     })
 }
 
@@ -3507,8 +3507,8 @@ fn call_rename_object(c: aws.Client, bucket: Str, key: Str, rename_source: Str, 
 pub fn restore_object(c: aws.Client, bucket: Str, key: Str, version_id: Option[Str] = None, restore_request: Option[RestoreRequest] = None, request_payer: Option[Str] = None, checksum_algorithm: Option[Str] = None, expected_bucket_owner: Option[Str] = None) -> Result[RestoreObjectOutput, aws.Failure] {
     let r = c.send(call_restore_object(bucket, key, version_id, restore_request, request_payer, checksum_algorithm, expected_bucket_owner))?
     Ok(RestoreObjectOutput {
-        request_charged: r.header("x-amz-request-charged").map(|x| x),
-        restore_output_path: r.header("x-amz-restore-output-path").map(|x| x),
+        request_charged: r.header("x-amz-request-charged"),
+        restore_output_path: r.header("x-amz-restore-output-path"),
     })
 }
 
@@ -3623,7 +3623,7 @@ fn call_update_bucket_metadata_journal_table_configuration(bucket: Str, journal_
 pub fn update_object_encryption(c: aws.Client, bucket: Str, key: Str, object_encryption: ObjectEncryption, version_id: Option[Str] = None, request_payer: Option[Str] = None, expected_bucket_owner: Option[Str] = None, content_md5: Option[Str] = None, checksum_algorithm: Option[Str] = None) -> Result[UpdateObjectEncryptionResponse, aws.Failure] {
     let r = c.send(call_update_object_encryption(bucket, key, object_encryption, version_id, request_payer, expected_bucket_owner, content_md5, checksum_algorithm))?
     Ok(UpdateObjectEncryptionResponse {
-        request_charged: r.header("x-amz-request-charged").map(|x| x),
+        request_charged: r.header("x-amz-request-charged"),
     })
 }
 
@@ -3658,23 +3658,23 @@ fn call_update_object_encryption(bucket: Str, key: Str, object_encryption: Objec
 pub fn upload_part(c: aws.Client, bucket: Str, key: Str, part_number: Int, upload_id: Str, body: Bytes, content_md5: Option[Str] = None, checksum_algorithm: Option[Str] = None, checksum_crc32: Option[Str] = None, checksum_crc32_c: Option[Str] = None, checksum_crc64_nvme: Option[Str] = None, checksum_sha1: Option[Str] = None, checksum_sha256: Option[Str] = None, checksum_sha512: Option[Str] = None, checksum_md5: Option[Str] = None, checksum_xxhash64: Option[Str] = None, checksum_xxhash3: Option[Str] = None, checksum_xxhash128: Option[Str] = None, sse_customer_algorithm: Option[Str] = None, sse_customer_key: Option[secret.Secret[Str]] = None, sse_customer_key_md5: Option[Str] = None, request_payer: Option[Str] = None, expected_bucket_owner: Option[Str] = None) -> Result[UploadPartOutput, aws.Failure] {
     let r = c.send(call_upload_part(bucket, key, part_number, upload_id, body, content_md5, checksum_algorithm, checksum_crc32, checksum_crc32_c, checksum_crc64_nvme, checksum_sha1, checksum_sha256, checksum_sha512, checksum_md5, checksum_xxhash64, checksum_xxhash3, checksum_xxhash128, sse_customer_algorithm, sse_customer_key, sse_customer_key_md5, request_payer, expected_bucket_owner))?
     Ok(UploadPartOutput {
-        server_side_encryption: r.header("x-amz-server-side-encryption").map(|x| x),
-        etag: r.header("etag").map(|x| x),
-        checksum_crc32: r.header("x-amz-checksum-crc32").map(|x| x),
-        checksum_crc32_c: r.header("x-amz-checksum-crc32c").map(|x| x),
-        checksum_crc64_nvme: r.header("x-amz-checksum-crc64nvme").map(|x| x),
-        checksum_sha1: r.header("x-amz-checksum-sha1").map(|x| x),
-        checksum_sha256: r.header("x-amz-checksum-sha256").map(|x| x),
-        checksum_sha512: r.header("x-amz-checksum-sha512").map(|x| x),
-        checksum_md5: r.header("x-amz-checksum-md5").map(|x| x),
-        checksum_xxhash64: r.header("x-amz-checksum-xxhash64").map(|x| x),
-        checksum_xxhash3: r.header("x-amz-checksum-xxhash3").map(|x| x),
-        checksum_xxhash128: r.header("x-amz-checksum-xxhash128").map(|x| x),
-        sse_customer_algorithm: r.header("x-amz-server-side-encryption-customer-algorithm").map(|x| x),
-        sse_customer_key_md5: r.header("x-amz-server-side-encryption-customer-key-md5").map(|x| x),
-        ssekms_key_id: r.header("x-amz-server-side-encryption-aws-kms-key-id").map(|x| secret.hide(x)),
+        server_side_encryption: r.header("x-amz-server-side-encryption"),
+        etag: r.header("etag"),
+        checksum_crc32: r.header("x-amz-checksum-crc32"),
+        checksum_crc32_c: r.header("x-amz-checksum-crc32c"),
+        checksum_crc64_nvme: r.header("x-amz-checksum-crc64nvme"),
+        checksum_sha1: r.header("x-amz-checksum-sha1"),
+        checksum_sha256: r.header("x-amz-checksum-sha256"),
+        checksum_sha512: r.header("x-amz-checksum-sha512"),
+        checksum_md5: r.header("x-amz-checksum-md5"),
+        checksum_xxhash64: r.header("x-amz-checksum-xxhash64"),
+        checksum_xxhash3: r.header("x-amz-checksum-xxhash3"),
+        checksum_xxhash128: r.header("x-amz-checksum-xxhash128"),
+        sse_customer_algorithm: r.header("x-amz-server-side-encryption-customer-algorithm"),
+        sse_customer_key_md5: r.header("x-amz-server-side-encryption-customer-key-md5"),
+        ssekms_key_id: r.header("x-amz-server-side-encryption-aws-kms-key-id").map(secret.hide),
         bucket_key_enabled: r.header("x-amz-server-side-encryption-bucket-key-enabled").map(|x| x == "true"),
-        request_charged: r.header("x-amz-request-charged").map(|x| x),
+        request_charged: r.header("x-amz-request-charged"),
     })
 }
 
@@ -3744,14 +3744,14 @@ pub fn upload_part_copy(c: aws.Client, bucket: Str, copy_source: Str, key: Str, 
     let r = c.send(call_upload_part_copy(bucket, copy_source, key, part_number, upload_id, copy_source_if_match, copy_source_if_modified_since, copy_source_if_none_match, copy_source_if_unmodified_since, copy_source_range, sse_customer_algorithm, sse_customer_key, sse_customer_key_md5, copy_source_sse_customer_algorithm, copy_source_sse_customer_key, copy_source_sse_customer_key_md5, request_payer, expected_bucket_owner, expected_source_bucket_owner))?
     let v = aws.read_xml(r, "s3 UploadPartCopy")?
     Ok(UploadPartCopyOutput {
-        copy_source_version_id: r.header("x-amz-copy-source-version-id").map(|x| x),
+        copy_source_version_id: r.header("x-amz-copy-source-version-id"),
         copy_part_result: if r.body == "" { None } else { Some(r_copy_part_result(v)) },
-        server_side_encryption: r.header("x-amz-server-side-encryption").map(|x| x),
-        sse_customer_algorithm: r.header("x-amz-server-side-encryption-customer-algorithm").map(|x| x),
-        sse_customer_key_md5: r.header("x-amz-server-side-encryption-customer-key-md5").map(|x| x),
-        ssekms_key_id: r.header("x-amz-server-side-encryption-aws-kms-key-id").map(|x| secret.hide(x)),
+        server_side_encryption: r.header("x-amz-server-side-encryption"),
+        sse_customer_algorithm: r.header("x-amz-server-side-encryption-customer-algorithm"),
+        sse_customer_key_md5: r.header("x-amz-server-side-encryption-customer-key-md5"),
+        ssekms_key_id: r.header("x-amz-server-side-encryption-aws-kms-key-id").map(secret.hide),
         bucket_key_enabled: r.header("x-amz-server-side-encryption-bucket-key-enabled").map(|x| x == "true"),
-        request_charged: r.header("x-amz-request-charged").map(|x| x),
+        request_charged: r.header("x-amz-request-charged"),
     })
 }
 
@@ -7612,14 +7612,14 @@ fn r_access_control_translation(v: xml.Node) -> AccessControlTranslation {
 fn r_analytics_and_operator(v: xml.Node) -> AnalyticsAndOperator {
     AnalyticsAndOperator {
         prefix: v.child("Prefix").map(|x| x.text),
-        tags: v.all("Tag").map(|x| r_tag(x)),
+        tags: v.all("Tag").map(r_tag),
     }
 }
 
 fn r_analytics_configuration(v: xml.Node) -> AnalyticsConfiguration {
     AnalyticsConfiguration {
         id: (v.child("Id") ?? xml.nothing()).text,
-        filter: v.child("Filter").map(|x| r_analytics_filter(x)),
+        filter: v.child("Filter").map(r_analytics_filter),
         storage_class_analysis: r_storage_class_analysis(v.child("StorageClassAnalysis") ?? xml.nothing()),
     }
 }
@@ -7667,7 +7667,7 @@ fn r_annotation_table_configuration_result(v: xml.Node) -> AnnotationTableConfig
     AnnotationTableConfigurationResult {
         configuration_state: (v.child("ConfigurationState") ?? xml.nothing()).text,
         table_status: v.child("TableStatus").map(|x| x.text),
-        error: v.child("Error").map(|x| r_error_details(x)),
+        error: v.child("Error").map(r_error_details),
         table_name: v.child("TableName").map(|x| x.text),
         table_arn: v.child("TableArn").map(|x| x.text),
         role: v.child("Role").map(|x| x.text),
@@ -7769,13 +7769,13 @@ fn r_default_retention(v: xml.Node) -> DefaultRetention {
         mode: v.child("Mode").map(|x| x.text),
         days: v.child("Days").map(|x| x.text.parse_int() ?? 0),
         years: v.child("Years").map(|x| x.text.parse_int() ?? 0),
-        default_event_hold: v.child("DefaultEventHold").map(|x| r_event_hold_duration(x)),
+        default_event_hold: v.child("DefaultEventHold").map(r_event_hold_duration),
     }
 }
 
 fn r_delete_marker_entry(v: xml.Node) -> DeleteMarkerEntry {
     DeleteMarkerEntry {
-        owner: v.child("Owner").map(|x| r_owner(x)),
+        owner: v.child("Owner").map(r_owner),
         key: v.child("Key").map(|x| x.text),
         version_id: v.child("VersionId").map(|x| x.text),
         is_latest: v.child("IsLatest").map(|x| x.text == "true"),
@@ -7803,10 +7803,10 @@ fn r_destination(v: xml.Node) -> Destination {
         bucket: (v.child("Bucket") ?? xml.nothing()).text,
         account: v.child("Account").map(|x| x.text),
         storage_class: v.child("StorageClass").map(|x| x.text),
-        access_control_translation: v.child("AccessControlTranslation").map(|x| r_access_control_translation(x)),
-        encryption_configuration: v.child("EncryptionConfiguration").map(|x| r_encryption_configuration(x)),
-        replication_time: v.child("ReplicationTime").map(|x| r_replication_time(x)),
-        metrics: v.child("Metrics").map(|x| r_metrics(x)),
+        access_control_translation: v.child("AccessControlTranslation").map(r_access_control_translation),
+        encryption_configuration: v.child("EncryptionConfiguration").map(r_encryption_configuration),
+        replication_time: v.child("ReplicationTime").map(r_replication_time),
+        metrics: v.child("Metrics").map(r_metrics),
     }
 }
 
@@ -7880,7 +7880,7 @@ fn r_get_bucket_metadata_table_configuration_result(v: xml.Node) -> GetBucketMet
     GetBucketMetadataTableConfigurationResult {
         metadata_table_configuration_result: r_metadata_table_configuration_result(v.child("MetadataTableConfigurationResult") ?? xml.nothing()),
         status: (v.child("Status") ?? xml.nothing()).text,
-        error: v.child("Error").map(|x| r_error_details(x)),
+        error: v.child("Error").map(r_error_details),
     }
 }
 
@@ -7891,13 +7891,13 @@ fn r_get_object_attributes_parts(v: xml.Node) -> GetObjectAttributesParts {
         next_part_number_marker: v.child("NextPartNumberMarker").map(|x| x.text),
         max_parts: v.child("MaxParts").map(|x| x.text.parse_int() ?? 0),
         is_truncated: v.child("IsTruncated").map(|x| x.text == "true"),
-        parts: v.all("Part").map(|x| r_object_part(x)),
+        parts: v.all("Part").map(r_object_part),
     }
 }
 
 fn r_grant(v: xml.Node) -> Grant {
     Grant {
-        grantee: v.child("Grantee").map(|x| r_grantee(x)),
+        grantee: v.child("Grantee").map(r_grantee),
         permission: v.child("Permission").map(|x| x.text),
     }
 }
@@ -7928,24 +7928,24 @@ fn r_initiator(v: xml.Node) -> Initiator {
 fn r_intelligent_tiering_and_operator(v: xml.Node) -> IntelligentTieringAndOperator {
     IntelligentTieringAndOperator {
         prefix: v.child("Prefix").map(|x| x.text),
-        tags: v.all("Tag").map(|x| r_tag(x)),
+        tags: v.all("Tag").map(r_tag),
     }
 }
 
 fn r_intelligent_tiering_configuration(v: xml.Node) -> IntelligentTieringConfiguration {
     IntelligentTieringConfiguration {
         id: (v.child("Id") ?? xml.nothing()).text,
-        filter: v.child("Filter").map(|x| r_intelligent_tiering_filter(x)),
+        filter: v.child("Filter").map(r_intelligent_tiering_filter),
         status: (v.child("Status") ?? xml.nothing()).text,
-        tierings: v.all("Tiering").map(|x| r_tiering(x)),
+        tierings: v.all("Tiering").map(r_tiering),
     }
 }
 
 fn r_intelligent_tiering_filter(v: xml.Node) -> IntelligentTieringFilter {
     IntelligentTieringFilter {
         prefix: v.child("Prefix").map(|x| x.text),
-        tag: v.child("Tag").map(|x| r_tag(x)),
-        and: v.child("And").map(|x| r_intelligent_tiering_and_operator(x)),
+        tag: v.child("Tag").map(r_tag),
+        and: v.child("And").map(r_intelligent_tiering_and_operator),
     }
 }
 
@@ -7953,7 +7953,7 @@ fn r_inventory_configuration(v: xml.Node) -> InventoryConfiguration {
     InventoryConfiguration {
         destination: r_inventory_destination(v.child("Destination") ?? xml.nothing()),
         is_enabled: (v.child("IsEnabled") ?? xml.nothing()).text == "true",
-        filter: v.child("Filter").map(|x| r_inventory_filter(x)),
+        filter: v.child("Filter").map(r_inventory_filter),
         id: (v.child("Id") ?? xml.nothing()).text,
         included_object_versions: (v.child("IncludedObjectVersions") ?? xml.nothing()).text,
         optional_fields: (v.child("OptionalFields") ?? xml.nothing()).all("Field").map(|x| x.text),
@@ -7969,8 +7969,8 @@ fn r_inventory_destination(v: xml.Node) -> InventoryDestination {
 
 fn r_inventory_encryption(v: xml.Node) -> InventoryEncryption {
     InventoryEncryption {
-        sses3: v.child("SSE-S3").map(|x| r_sses3(x)),
-        ssekms: v.child("SSE-KMS").map(|x| r_ssekms(x)),
+        sses3: v.child("SSE-S3").map(r_sses3),
+        ssekms: v.child("SSE-KMS").map(r_ssekms),
     }
 }
 
@@ -7986,7 +7986,7 @@ fn r_inventory_s3_bucket_destination(v: xml.Node) -> InventoryS3BucketDestinatio
         bucket: (v.child("Bucket") ?? xml.nothing()).text,
         format: (v.child("Format") ?? xml.nothing()).text,
         prefix: v.child("Prefix").map(|x| x.text),
-        encryption: v.child("Encryption").map(|x| r_inventory_encryption(x)),
+        encryption: v.child("Encryption").map(r_inventory_encryption),
     }
 }
 
@@ -8000,7 +8000,7 @@ fn r_inventory_table_configuration_result(v: xml.Node) -> InventoryTableConfigur
     InventoryTableConfigurationResult {
         configuration_state: (v.child("ConfigurationState") ?? xml.nothing()).text,
         table_status: v.child("TableStatus").map(|x| x.text),
-        error: v.child("Error").map(|x| r_error_details(x)),
+        error: v.child("Error").map(r_error_details),
         table_name: v.child("TableName").map(|x| x.text),
         table_arn: v.child("TableArn").map(|x| x.text),
     }
@@ -8009,7 +8009,7 @@ fn r_inventory_table_configuration_result(v: xml.Node) -> InventoryTableConfigur
 fn r_journal_table_configuration_result(v: xml.Node) -> JournalTableConfigurationResult {
     JournalTableConfigurationResult {
         table_status: (v.child("TableStatus") ?? xml.nothing()).text,
-        error: v.child("Error").map(|x| r_error_details(x)),
+        error: v.child("Error").map(r_error_details),
         table_name: (v.child("TableName") ?? xml.nothing()).text,
         table_arn: v.child("TableArn").map(|x| x.text),
         record_expiration: r_record_expiration(v.child("RecordExpiration") ?? xml.nothing()),
@@ -8021,7 +8021,7 @@ fn r_lambda_function_configuration(v: xml.Node) -> LambdaFunctionConfiguration {
         id: v.child("Id").map(|x| x.text),
         lambda_function_arn: (v.child("CloudFunction") ?? xml.nothing()).text,
         events: v.all("Event").map(|x| x.text),
-        filter: v.child("Filter").map(|x| r_notification_configuration_filter(x)),
+        filter: v.child("Filter").map(r_notification_configuration_filter),
     }
 }
 
@@ -8035,22 +8035,22 @@ fn r_lifecycle_expiration(v: xml.Node) -> LifecycleExpiration {
 
 fn r_lifecycle_rule(v: xml.Node) -> LifecycleRule {
     LifecycleRule {
-        expiration: v.child("Expiration").map(|x| r_lifecycle_expiration(x)),
+        expiration: v.child("Expiration").map(r_lifecycle_expiration),
         id: v.child("ID").map(|x| x.text),
         prefix: v.child("Prefix").map(|x| x.text),
-        filter: v.child("Filter").map(|x| r_lifecycle_rule_filter(x)),
+        filter: v.child("Filter").map(r_lifecycle_rule_filter),
         status: (v.child("Status") ?? xml.nothing()).text,
-        transitions: v.all("Transition").map(|x| r_transition(x)),
-        noncurrent_version_transitions: v.all("NoncurrentVersionTransition").map(|x| r_noncurrent_version_transition(x)),
-        noncurrent_version_expiration: v.child("NoncurrentVersionExpiration").map(|x| r_noncurrent_version_expiration(x)),
-        abort_incomplete_multipart_upload: v.child("AbortIncompleteMultipartUpload").map(|x| r_abort_incomplete_multipart_upload(x)),
+        transitions: v.all("Transition").map(r_transition),
+        noncurrent_version_transitions: v.all("NoncurrentVersionTransition").map(r_noncurrent_version_transition),
+        noncurrent_version_expiration: v.child("NoncurrentVersionExpiration").map(r_noncurrent_version_expiration),
+        abort_incomplete_multipart_upload: v.child("AbortIncompleteMultipartUpload").map(r_abort_incomplete_multipart_upload),
     }
 }
 
 fn r_lifecycle_rule_and_operator(v: xml.Node) -> LifecycleRuleAndOperator {
     LifecycleRuleAndOperator {
         prefix: v.child("Prefix").map(|x| x.text),
-        tags: v.all("Tag").map(|x| r_tag(x)),
+        tags: v.all("Tag").map(r_tag),
         object_size_greater_than: v.child("ObjectSizeGreaterThan").map(|x| x.text.parse_int() ?? 0),
         object_size_less_than: v.child("ObjectSizeLessThan").map(|x| x.text.parse_int() ?? 0),
     }
@@ -8059,28 +8059,28 @@ fn r_lifecycle_rule_and_operator(v: xml.Node) -> LifecycleRuleAndOperator {
 fn r_lifecycle_rule_filter(v: xml.Node) -> LifecycleRuleFilter {
     LifecycleRuleFilter {
         prefix: v.child("Prefix").map(|x| x.text),
-        tag: v.child("Tag").map(|x| r_tag(x)),
+        tag: v.child("Tag").map(r_tag),
         object_size_greater_than: v.child("ObjectSizeGreaterThan").map(|x| x.text.parse_int() ?? 0),
         object_size_less_than: v.child("ObjectSizeLessThan").map(|x| x.text.parse_int() ?? 0),
-        and: v.child("And").map(|x| r_lifecycle_rule_and_operator(x)),
+        and: v.child("And").map(r_lifecycle_rule_and_operator),
     }
 }
 
 fn r_logging_enabled(v: xml.Node) -> LoggingEnabled {
     LoggingEnabled {
         target_bucket: (v.child("TargetBucket") ?? xml.nothing()).text,
-        target_grants: (v.child("TargetGrants") ?? xml.nothing()).all("Grant").map(|x| r_target_grant(x)),
+        target_grants: (v.child("TargetGrants") ?? xml.nothing()).all("Grant").map(r_target_grant),
         target_prefix: (v.child("TargetPrefix") ?? xml.nothing()).text,
-        target_object_key_format: v.child("TargetObjectKeyFormat").map(|x| r_target_object_key_format(x)),
+        target_object_key_format: v.child("TargetObjectKeyFormat").map(r_target_object_key_format),
     }
 }
 
 fn r_metadata_configuration_result(v: xml.Node) -> MetadataConfigurationResult {
     MetadataConfigurationResult {
         destination_result: r_destination_result(v.child("DestinationResult") ?? xml.nothing()),
-        journal_table_configuration_result: v.child("JournalTableConfigurationResult").map(|x| r_journal_table_configuration_result(x)),
-        inventory_table_configuration_result: v.child("InventoryTableConfigurationResult").map(|x| r_inventory_table_configuration_result(x)),
-        annotation_table_configuration_result: v.child("AnnotationTableConfigurationResult").map(|x| r_annotation_table_configuration_result(x)),
+        journal_table_configuration_result: v.child("JournalTableConfigurationResult").map(r_journal_table_configuration_result),
+        inventory_table_configuration_result: v.child("InventoryTableConfigurationResult").map(r_inventory_table_configuration_result),
+        annotation_table_configuration_result: v.child("AnnotationTableConfigurationResult").map(r_annotation_table_configuration_result),
     }
 }
 
@@ -8093,14 +8093,14 @@ fn r_metadata_table_configuration_result(v: xml.Node) -> MetadataTableConfigurat
 fn r_metrics(v: xml.Node) -> Metrics {
     Metrics {
         status: (v.child("Status") ?? xml.nothing()).text,
-        event_threshold: v.child("EventThreshold").map(|x| r_replication_time_value(x)),
+        event_threshold: v.child("EventThreshold").map(r_replication_time_value),
     }
 }
 
 fn r_metrics_and_operator(v: xml.Node) -> MetricsAndOperator {
     MetricsAndOperator {
         prefix: v.child("Prefix").map(|x| x.text),
-        tags: v.all("Tag").map(|x| r_tag(x)),
+        tags: v.all("Tag").map(r_tag),
         access_point_arn: v.child("AccessPointArn").map(|x| x.text),
     }
 }
@@ -8108,7 +8108,7 @@ fn r_metrics_and_operator(v: xml.Node) -> MetricsAndOperator {
 fn r_metrics_configuration(v: xml.Node) -> MetricsConfiguration {
     MetricsConfiguration {
         id: (v.child("Id") ?? xml.nothing()).text,
-        filter: v.child("Filter").map(|x| r_metrics_filter(x)),
+        filter: v.child("Filter").map(r_metrics_filter),
     }
 }
 
@@ -8134,8 +8134,8 @@ fn r_multipart_upload(v: xml.Node) -> MultipartUpload {
         key: v.child("Key").map(|x| x.text),
         initiated: v.child("Initiated").map(|x| aws.from_date(x.text)),
         storage_class: v.child("StorageClass").map(|x| x.text),
-        owner: v.child("Owner").map(|x| r_owner(x)),
-        initiator: v.child("Initiator").map(|x| r_initiator(x)),
+        owner: v.child("Owner").map(r_owner),
+        initiator: v.child("Initiator").map(r_initiator),
         checksum_algorithm: v.child("ChecksumAlgorithm").map(|x| x.text),
         checksum_type: v.child("ChecksumType").map(|x| x.text),
     }
@@ -8158,7 +8158,7 @@ fn r_noncurrent_version_transition(v: xml.Node) -> NoncurrentVersionTransition {
 
 fn r_notification_configuration_filter(v: xml.Node) -> NotificationConfigurationFilter {
     NotificationConfigurationFilter {
-        key: v.child("S3Key").map(|x| r_s3_key_filter(x)),
+        key: v.child("S3Key").map(r_s3_key_filter),
     }
 }
 
@@ -8171,15 +8171,15 @@ fn r_object(v: xml.Node) -> Object {
         checksum_type: v.child("ChecksumType").map(|x| x.text),
         size: v.child("Size").map(|x| x.text.parse_int() ?? 0),
         storage_class: v.child("StorageClass").map(|x| x.text),
-        owner: v.child("Owner").map(|x| r_owner(x)),
-        restore_status: v.child("RestoreStatus").map(|x| r_restore_status(x)),
+        owner: v.child("Owner").map(r_owner),
+        restore_status: v.child("RestoreStatus").map(r_restore_status),
     }
 }
 
 fn r_object_lock_configuration(v: xml.Node) -> ObjectLockConfiguration {
     ObjectLockConfiguration {
         object_lock_enabled: v.child("ObjectLockEnabled").map(|x| x.text),
-        rule: v.child("Rule").map(|x| r_object_lock_rule(x)),
+        rule: v.child("Rule").map(r_object_lock_rule),
     }
 }
 
@@ -8194,13 +8194,13 @@ fn r_object_lock_retention(v: xml.Node) -> ObjectLockRetention {
         mode: v.child("Mode").map(|x| x.text),
         retain_until_date: v.child("RetainUntilDate").map(|x| aws.from_date(x.text)),
         event_hold: v.child("EventHold").map(|x| x.text),
-        event_hold_duration: v.child("EventHoldDuration").map(|x| r_event_hold_duration(x)),
+        event_hold_duration: v.child("EventHoldDuration").map(r_event_hold_duration),
     }
 }
 
 fn r_object_lock_rule(v: xml.Node) -> ObjectLockRule {
     ObjectLockRule {
-        default_retention: v.child("DefaultRetention").map(|x| r_default_retention(x)),
+        default_retention: v.child("DefaultRetention").map(r_default_retention),
     }
 }
 
@@ -8232,8 +8232,8 @@ fn r_object_version(v: xml.Node) -> ObjectVersion {
         version_id: v.child("VersionId").map(|x| x.text),
         is_latest: v.child("IsLatest").map(|x| x.text == "true"),
         last_modified: v.child("LastModified").map(|x| aws.from_date(x.text)),
-        owner: v.child("Owner").map(|x| r_owner(x)),
-        restore_status: v.child("RestoreStatus").map(|x| r_restore_status(x)),
+        owner: v.child("Owner").map(r_owner),
+        restore_status: v.child("RestoreStatus").map(r_restore_status),
     }
 }
 
@@ -8246,7 +8246,7 @@ fn r_owner(v: xml.Node) -> Owner {
 
 fn r_ownership_controls(v: xml.Node) -> OwnershipControls {
     OwnershipControls {
-        rules: v.all("Rule").map(|x| r_ownership_controls_rule(x)),
+        rules: v.all("Rule").map(r_ownership_controls_rule),
     }
 }
 
@@ -8301,7 +8301,7 @@ fn r_queue_configuration(v: xml.Node) -> QueueConfiguration {
         id: v.child("Id").map(|x| x.text),
         queue_arn: (v.child("Queue") ?? xml.nothing()).text,
         events: v.all("Event").map(|x| x.text),
-        filter: v.child("Filter").map(|x| r_notification_configuration_filter(x)),
+        filter: v.child("Filter").map(r_notification_configuration_filter),
     }
 }
 
@@ -8338,7 +8338,7 @@ fn r_replica_modifications(v: xml.Node) -> ReplicaModifications {
 fn r_replication_configuration(v: xml.Node) -> ReplicationConfiguration {
     ReplicationConfiguration {
         role: (v.child("Role") ?? xml.nothing()).text,
-        rules: v.all("Rule").map(|x| r_replication_rule(x)),
+        rules: v.all("Rule").map(r_replication_rule),
     }
 }
 
@@ -8347,27 +8347,27 @@ fn r_replication_rule(v: xml.Node) -> ReplicationRule {
         id: v.child("ID").map(|x| x.text),
         priority: v.child("Priority").map(|x| x.text.parse_int() ?? 0),
         prefix: v.child("Prefix").map(|x| x.text),
-        filter: v.child("Filter").map(|x| r_replication_rule_filter(x)),
+        filter: v.child("Filter").map(r_replication_rule_filter),
         status: (v.child("Status") ?? xml.nothing()).text,
-        source_selection_criteria: v.child("SourceSelectionCriteria").map(|x| r_source_selection_criteria(x)),
-        existing_object_replication: v.child("ExistingObjectReplication").map(|x| r_existing_object_replication(x)),
+        source_selection_criteria: v.child("SourceSelectionCriteria").map(r_source_selection_criteria),
+        existing_object_replication: v.child("ExistingObjectReplication").map(r_existing_object_replication),
         destination: r_destination(v.child("Destination") ?? xml.nothing()),
-        delete_marker_replication: v.child("DeleteMarkerReplication").map(|x| r_delete_marker_replication(x)),
+        delete_marker_replication: v.child("DeleteMarkerReplication").map(r_delete_marker_replication),
     }
 }
 
 fn r_replication_rule_and_operator(v: xml.Node) -> ReplicationRuleAndOperator {
     ReplicationRuleAndOperator {
         prefix: v.child("Prefix").map(|x| x.text),
-        tags: v.all("Tag").map(|x| r_tag(x)),
+        tags: v.all("Tag").map(r_tag),
     }
 }
 
 fn r_replication_rule_filter(v: xml.Node) -> ReplicationRuleFilter {
     ReplicationRuleFilter {
         prefix: v.child("Prefix").map(|x| x.text),
-        tag: v.child("Tag").map(|x| r_tag(x)),
-        and: v.child("And").map(|x| r_replication_rule_and_operator(x)),
+        tag: v.child("Tag").map(r_tag),
+        and: v.child("And").map(r_replication_rule_and_operator),
     }
 }
 
@@ -8393,14 +8393,14 @@ fn r_restore_status(v: xml.Node) -> RestoreStatus {
 
 fn r_routing_rule(v: xml.Node) -> RoutingRule {
     RoutingRule {
-        condition: v.child("Condition").map(|x| r_condition(x)),
+        condition: v.child("Condition").map(r_condition),
         redirect: r_redirect(v.child("Redirect") ?? xml.nothing()),
     }
 }
 
 fn r_s3_key_filter(v: xml.Node) -> S3KeyFilter {
     S3KeyFilter {
-        filter_rules: v.all("FilterRule").map(|x| r_filter_rule(x)),
+        filter_rules: v.all("FilterRule").map(r_filter_rule),
     }
 }
 
@@ -8432,15 +8432,15 @@ fn r_server_side_encryption_by_default(v: xml.Node) -> ServerSideEncryptionByDef
 
 fn r_server_side_encryption_configuration(v: xml.Node) -> ServerSideEncryptionConfiguration {
     ServerSideEncryptionConfiguration {
-        rules: v.all("Rule").map(|x| r_server_side_encryption_rule(x)),
+        rules: v.all("Rule").map(r_server_side_encryption_rule),
     }
 }
 
 fn r_server_side_encryption_rule(v: xml.Node) -> ServerSideEncryptionRule {
     ServerSideEncryptionRule {
-        apply_server_side_encryption_by_default: v.child("ApplyServerSideEncryptionByDefault").map(|x| r_server_side_encryption_by_default(x)),
+        apply_server_side_encryption_by_default: v.child("ApplyServerSideEncryptionByDefault").map(r_server_side_encryption_by_default),
         bucket_key_enabled: v.child("BucketKeyEnabled").map(|x| x.text == "true"),
-        blocked_encryption_types: v.child("BlockedEncryptionTypes").map(|x| r_blocked_encryption_types(x)),
+        blocked_encryption_types: v.child("BlockedEncryptionTypes").map(r_blocked_encryption_types),
     }
 }
 
@@ -8459,8 +8459,8 @@ fn r_simple_prefix(_: xml.Node) -> SimplePrefix {
 
 fn r_source_selection_criteria(v: xml.Node) -> SourceSelectionCriteria {
     SourceSelectionCriteria {
-        sse_kms_encrypted_objects: v.child("SseKmsEncryptedObjects").map(|x| r_sse_kms_encrypted_objects(x)),
-        replica_modifications: v.child("ReplicaModifications").map(|x| r_replica_modifications(x)),
+        sse_kms_encrypted_objects: v.child("SseKmsEncryptedObjects").map(r_sse_kms_encrypted_objects),
+        replica_modifications: v.child("ReplicaModifications").map(r_replica_modifications),
     }
 }
 
@@ -8472,7 +8472,7 @@ fn r_sse_kms_encrypted_objects(v: xml.Node) -> SseKmsEncryptedObjects {
 
 fn r_storage_class_analysis(v: xml.Node) -> StorageClassAnalysis {
     StorageClassAnalysis {
-        data_export: v.child("DataExport").map(|x| r_storage_class_analysis_data_export(x)),
+        data_export: v.child("DataExport").map(r_storage_class_analysis_data_export),
     }
 }
 
@@ -8492,15 +8492,15 @@ fn r_tag(v: xml.Node) -> Tag {
 
 fn r_target_grant(v: xml.Node) -> TargetGrant {
     TargetGrant {
-        grantee: v.child("Grantee").map(|x| r_grantee(x)),
+        grantee: v.child("Grantee").map(r_grantee),
         permission: v.child("Permission").map(|x| x.text),
     }
 }
 
 fn r_target_object_key_format(v: xml.Node) -> TargetObjectKeyFormat {
     TargetObjectKeyFormat {
-        simple_prefix: v.child("SimplePrefix").map(|x| r_simple_prefix(x)),
-        partitioned_prefix: v.child("PartitionedPrefix").map(|x| r_partitioned_prefix(x)),
+        simple_prefix: v.child("SimplePrefix").map(r_simple_prefix),
+        partitioned_prefix: v.child("PartitionedPrefix").map(r_partitioned_prefix),
     }
 }
 
@@ -8516,7 +8516,7 @@ fn r_topic_configuration(v: xml.Node) -> TopicConfiguration {
         id: v.child("Id").map(|x| x.text),
         topic_arn: (v.child("Topic") ?? xml.nothing()).text,
         events: v.all("Event").map(|x| x.text),
-        filter: v.child("Filter").map(|x| r_notification_configuration_filter(x)),
+        filter: v.child("Filter").map(r_notification_configuration_filter),
     }
 }
 

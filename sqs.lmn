@@ -16,8 +16,8 @@ fn call_add_permission(queue_url: Str, label: Str, aws_account_ids: List[Str], a
     let mut o: List[json.Field] = []
     o.push(json.field("QueueUrl", json.Str(queue_url)))
     o.push(json.field("Label", json.Str(label)))
-    o.push(json.field("AWSAccountIds", json.Arr(aws_account_ids.map(|x| json.Str(x)))))
-    o.push(json.field("Actions", json.Arr(actions.map(|x| json.Str(x)))))
+    o.push(json.field("AWSAccountIds", json.Arr(aws_account_ids.map(json.Str))))
+    o.push(json.field("Actions", json.Arr(actions.map(json.Str))))
     { aws.call("sqs", "sqs", "AddPermission", "POST", "/") with headers: [("content-type", "application/x-amz-json-1.0"), ("x-amz-target", "AmazonSQS.AddPermission")], body: json.stringify(json.Obj(o)).to_bytes() }
 }
 
@@ -64,15 +64,15 @@ pub fn change_message_visibility_batch(c: aws.Client, queue_url: Str, entries: L
     let r = c.send(call_change_message_visibility_batch(queue_url, entries))?
     let v = aws.read_json(r, "sqs ChangeMessageVisibilityBatch")?
     Ok(ChangeMessageVisibilityBatchResult {
-        successful: ((aws.at(v, "Successful") ?? json.Null).as_list() ?? []).map(|x| r_change_message_visibility_batch_result_entry(x)),
-        failed: ((aws.at(v, "Failed") ?? json.Null).as_list() ?? []).map(|x| r_batch_result_error_entry(x)),
+        successful: ((aws.at(v, "Successful") ?? json.Null).as_list() ?? []).map(r_change_message_visibility_batch_result_entry),
+        failed: ((aws.at(v, "Failed") ?? json.Null).as_list() ?? []).map(r_batch_result_error_entry),
     })
 }
 
 fn call_change_message_visibility_batch(queue_url: Str, entries: List[ChangeMessageVisibilityBatchRequestEntry]) -> aws.Call {
     let mut o: List[json.Field] = []
     o.push(json.field("QueueUrl", json.Str(queue_url)))
-    o.push(json.field("Entries", json.Arr(entries.map(|x| w_change_message_visibility_batch_request_entry(x)))))
+    o.push(json.field("Entries", json.Arr(entries.map(w_change_message_visibility_batch_request_entry))))
     { aws.call("sqs", "sqs", "ChangeMessageVisibilityBatch", "POST", "/") with headers: [("content-type", "application/x-amz-json-1.0"), ("x-amz-target", "AmazonSQS.ChangeMessageVisibilityBatch")], body: json.stringify(json.Obj(o)).to_bytes() }
 }
 
@@ -124,15 +124,15 @@ pub fn delete_message_batch(c: aws.Client, queue_url: Str, entries: List[DeleteM
     let r = c.send(call_delete_message_batch(queue_url, entries))?
     let v = aws.read_json(r, "sqs DeleteMessageBatch")?
     Ok(DeleteMessageBatchResult {
-        successful: ((aws.at(v, "Successful") ?? json.Null).as_list() ?? []).map(|x| r_delete_message_batch_result_entry(x)),
-        failed: ((aws.at(v, "Failed") ?? json.Null).as_list() ?? []).map(|x| r_batch_result_error_entry(x)),
+        successful: ((aws.at(v, "Successful") ?? json.Null).as_list() ?? []).map(r_delete_message_batch_result_entry),
+        failed: ((aws.at(v, "Failed") ?? json.Null).as_list() ?? []).map(r_batch_result_error_entry),
     })
 }
 
 fn call_delete_message_batch(queue_url: Str, entries: List[DeleteMessageBatchRequestEntry]) -> aws.Call {
     let mut o: List[json.Field] = []
     o.push(json.field("QueueUrl", json.Str(queue_url)))
-    o.push(json.field("Entries", json.Arr(entries.map(|x| w_delete_message_batch_request_entry(x)))))
+    o.push(json.field("Entries", json.Arr(entries.map(w_delete_message_batch_request_entry))))
     { aws.call("sqs", "sqs", "DeleteMessageBatch", "POST", "/") with headers: [("content-type", "application/x-amz-json-1.0"), ("x-amz-target", "AmazonSQS.DeleteMessageBatch")], body: json.stringify(json.Obj(o)).to_bytes() }
 }
 
@@ -166,7 +166,7 @@ fn call_get_queue_attributes(queue_url: Str, attribute_names: List[Str]) -> aws.
     let mut o: List[json.Field] = []
     o.push(json.field("QueueUrl", json.Str(queue_url)))
     if !attribute_names.is_empty() {
-        o.push(json.field("AttributeNames", json.Arr(attribute_names.map(|x| json.Str(x)))))
+        o.push(json.field("AttributeNames", json.Arr(attribute_names.map(json.Str))))
     }
     { aws.call("sqs", "sqs", "GetQueueAttributes", "POST", "/") with headers: [("content-type", "application/x-amz-json-1.0"), ("x-amz-target", "AmazonSQS.GetQueueAttributes")], body: json.stringify(json.Obj(o)).to_bytes() }
 }
@@ -224,7 +224,7 @@ pub fn list_message_move_tasks(c: aws.Client, source_arn: Str, max_results: Opti
     let r = c.send(call_list_message_move_tasks(source_arn, max_results))?
     let v = aws.read_json(r, "sqs ListMessageMoveTasks")?
     Ok(ListMessageMoveTasksResult {
-        results: ((aws.at(v, "Results") ?? json.Null).as_list() ?? []).map(|x| r_list_message_move_tasks_result_entry(x)),
+        results: ((aws.at(v, "Results") ?? json.Null).as_list() ?? []).map(r_list_message_move_tasks_result_entry),
     })
 }
 
@@ -304,7 +304,7 @@ pub fn receive_message(c: aws.Client, queue_url: Str, attribute_names: List[Str]
     let r = c.send(call_receive_message(queue_url, attribute_names, message_system_attribute_names, message_attribute_names, max_number_of_messages, visibility_timeout, wait_time_seconds, receive_request_attempt_id))?
     let v = aws.read_json(r, "sqs ReceiveMessage")?
     Ok(ReceiveMessageResult {
-        messages: ((aws.at(v, "Messages") ?? json.Null).as_list() ?? []).map(|x| r_message(x)),
+        messages: ((aws.at(v, "Messages") ?? json.Null).as_list() ?? []).map(r_message),
     })
 }
 
@@ -312,13 +312,13 @@ fn call_receive_message(queue_url: Str, attribute_names: List[Str], message_syst
     let mut o: List[json.Field] = []
     o.push(json.field("QueueUrl", json.Str(queue_url)))
     if !attribute_names.is_empty() {
-        o.push(json.field("AttributeNames", json.Arr(attribute_names.map(|x| json.Str(x)))))
+        o.push(json.field("AttributeNames", json.Arr(attribute_names.map(json.Str))))
     }
     if !message_system_attribute_names.is_empty() {
-        o.push(json.field("MessageSystemAttributeNames", json.Arr(message_system_attribute_names.map(|x| json.Str(x)))))
+        o.push(json.field("MessageSystemAttributeNames", json.Arr(message_system_attribute_names.map(json.Str))))
     }
     if !message_attribute_names.is_empty() {
-        o.push(json.field("MessageAttributeNames", json.Arr(message_attribute_names.map(|x| json.Str(x)))))
+        o.push(json.field("MessageAttributeNames", json.Arr(message_attribute_names.map(json.Str))))
     }
     if let Some(x) = max_number_of_messages {
         o.push(json.field("MaxNumberOfMessages", json.Int(x)))
@@ -402,15 +402,15 @@ pub fn send_message_batch(c: aws.Client, queue_url: Str, entries: List[SendMessa
     let r = c.send(call_send_message_batch(queue_url, entries))?
     let v = aws.read_json(r, "sqs SendMessageBatch")?
     Ok(SendMessageBatchResult {
-        successful: ((aws.at(v, "Successful") ?? json.Null).as_list() ?? []).map(|x| r_send_message_batch_result_entry(x)),
-        failed: ((aws.at(v, "Failed") ?? json.Null).as_list() ?? []).map(|x| r_batch_result_error_entry(x)),
+        successful: ((aws.at(v, "Successful") ?? json.Null).as_list() ?? []).map(r_send_message_batch_result_entry),
+        failed: ((aws.at(v, "Failed") ?? json.Null).as_list() ?? []).map(r_batch_result_error_entry),
     })
 }
 
 fn call_send_message_batch(queue_url: Str, entries: List[SendMessageBatchRequestEntry]) -> aws.Call {
     let mut o: List[json.Field] = []
     o.push(json.field("QueueUrl", json.Str(queue_url)))
-    o.push(json.field("Entries", json.Arr(entries.map(|x| w_send_message_batch_request_entry(x)))))
+    o.push(json.field("Entries", json.Arr(entries.map(w_send_message_batch_request_entry))))
     { aws.call("sqs", "sqs", "SendMessageBatch", "POST", "/") with headers: [("content-type", "application/x-amz-json-1.0"), ("x-amz-target", "AmazonSQS.SendMessageBatch")], body: json.stringify(json.Obj(o)).to_bytes() }
 }
 
@@ -480,7 +480,7 @@ pub fn untag_queue(c: aws.Client, queue_url: Str, tag_keys: List[Str]) -> Result
 fn call_untag_queue(queue_url: Str, tag_keys: List[Str]) -> aws.Call {
     let mut o: List[json.Field] = []
     o.push(json.field("QueueUrl", json.Str(queue_url)))
-    o.push(json.field("TagKeys", json.Arr(tag_keys.map(|x| json.Str(x)))))
+    o.push(json.field("TagKeys", json.Arr(tag_keys.map(json.Str))))
     { aws.call("sqs", "sqs", "UntagQueue", "POST", "/") with headers: [("content-type", "application/x-amz-json-1.0"), ("x-amz-target", "AmazonSQS.UntagQueue")], body: json.stringify(json.Obj(o)).to_bytes() }
 }
 
@@ -709,10 +709,10 @@ fn w_message_attribute_value(v: MessageAttributeValue) -> json.Value {
         o.push(json.field("BinaryValue", aws.from_blob(x)))
     }
     if !v.string_list_values.is_empty() {
-        o.push(json.field("StringListValues", json.Arr(v.string_list_values.map(|x| json.Str(x)))))
+        o.push(json.field("StringListValues", json.Arr(v.string_list_values.map(json.Str))))
     }
     if !v.binary_list_values.is_empty() {
-        o.push(json.field("BinaryListValues", json.Arr(v.binary_list_values.map(|x| aws.from_blob(x)))))
+        o.push(json.field("BinaryListValues", json.Arr(v.binary_list_values.map(aws.from_blob))))
     }
     o.push(json.field("DataType", json.Str(v.data_type)))
     json.Obj(o)
@@ -727,10 +727,10 @@ fn w_message_system_attribute_value(v: MessageSystemAttributeValue) -> json.Valu
         o.push(json.field("BinaryValue", aws.from_blob(x)))
     }
     if !v.string_list_values.is_empty() {
-        o.push(json.field("StringListValues", json.Arr(v.string_list_values.map(|x| json.Str(x)))))
+        o.push(json.field("StringListValues", json.Arr(v.string_list_values.map(json.Str))))
     }
     if !v.binary_list_values.is_empty() {
-        o.push(json.field("BinaryListValues", json.Arr(v.binary_list_values.map(|x| aws.from_blob(x)))))
+        o.push(json.field("BinaryListValues", json.Arr(v.binary_list_values.map(aws.from_blob))))
     }
     o.push(json.field("DataType", json.Str(v.data_type)))
     json.Obj(o)
@@ -808,9 +808,9 @@ fn r_message(v: json.Value) -> Message {
 fn r_message_attribute_value(v: json.Value) -> MessageAttributeValue {
     MessageAttributeValue {
         string_value: aws.at(v, "StringValue").map(|x| x.as_str() ?? ""),
-        binary_value: aws.at(v, "BinaryValue").map(|x| aws.blob(x)),
+        binary_value: aws.at(v, "BinaryValue").map(aws.blob),
         string_list_values: ((aws.at(v, "StringListValues") ?? json.Null).as_list() ?? []).map(|x| x.as_str() ?? ""),
-        binary_list_values: ((aws.at(v, "BinaryListValues") ?? json.Null).as_list() ?? []).map(|x| aws.blob(x)),
+        binary_list_values: ((aws.at(v, "BinaryListValues") ?? json.Null).as_list() ?? []).map(aws.blob),
         data_type: (aws.at(v, "DataType") ?? json.Null).as_str() ?? "",
     }
 }

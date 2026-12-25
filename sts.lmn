@@ -13,8 +13,8 @@ pub fn assume_role(c: aws.Client, role_arn: Str, role_session_name: Str, policy_
     let r = c.send(call_assume_role(role_arn, role_session_name, policy_arns, policy, duration_seconds, tags, transitive_tag_keys, external_id, serial_number, token_code, source_identity, provided_contexts, minimum_session_token_size))?
     let v = (aws.read_xml(r, "sts AssumeRole")?).child("AssumeRoleResult") ?? xml.nothing()
     Ok(AssumeRoleResponse {
-        credentials: v.child("Credentials").map(|x| r_credentials(x)),
-        assumed_role_user: v.child("AssumedRoleUser").map(|x| r_assumed_role_user(x)),
+        credentials: v.child("Credentials").map(r_credentials),
+        assumed_role_user: v.child("AssumedRoleUser").map(r_assumed_role_user),
         packed_policy_size: v.child("PackedPolicySize").map(|x| x.text.parse_int() ?? 0),
         source_identity: v.child("SourceIdentity").map(|x| x.text),
         session_token_utilization: v.child("SessionTokenUtilization").map(|x| x.text.parse_int() ?? 0),
@@ -48,8 +48,8 @@ pub fn assume_role_with_saml(c: aws.Client, role_arn: Str, principal_arn: Str, s
     let r = c.send(call_assume_role_with_saml(role_arn, principal_arn, saml_assertion, policy_arns, policy, duration_seconds, minimum_session_token_size))?
     let v = (aws.read_xml(r, "sts AssumeRoleWithSAML")?).child("AssumeRoleWithSAMLResult") ?? xml.nothing()
     Ok(AssumeRoleWithSAMLResponse {
-        credentials: v.child("Credentials").map(|x| r_credentials(x)),
-        assumed_role_user: v.child("AssumedRoleUser").map(|x| r_assumed_role_user(x)),
+        credentials: v.child("Credentials").map(r_credentials),
+        assumed_role_user: v.child("AssumedRoleUser").map(r_assumed_role_user),
         packed_policy_size: v.child("PackedPolicySize").map(|x| x.text.parse_int() ?? 0),
         subject: v.child("Subject").map(|x| x.text),
         subject_type: v.child("SubjectType").map(|x| x.text),
@@ -83,9 +83,9 @@ pub fn assume_role_with_web_identity(c: aws.Client, role_arn: Str, role_session_
     let r = c.send(call_assume_role_with_web_identity(role_arn, role_session_name, web_identity_token, provider_id, policy_arns, policy, duration_seconds, minimum_session_token_size))?
     let v = (aws.read_xml(r, "sts AssumeRoleWithWebIdentity")?).child("AssumeRoleWithWebIdentityResult") ?? xml.nothing()
     Ok(AssumeRoleWithWebIdentityResponse {
-        credentials: v.child("Credentials").map(|x| r_credentials(x)),
+        credentials: v.child("Credentials").map(r_credentials),
         subject_from_web_identity_token: v.child("SubjectFromWebIdentityToken").map(|x| x.text),
-        assumed_role_user: v.child("AssumedRoleUser").map(|x| r_assumed_role_user(x)),
+        assumed_role_user: v.child("AssumedRoleUser").map(r_assumed_role_user),
         packed_policy_size: v.child("PackedPolicySize").map(|x| x.text.parse_int() ?? 0),
         provider: v.child("Provider").map(|x| x.text),
         audience: v.child("Audience").map(|x| x.text),
@@ -115,7 +115,7 @@ pub fn assume_root(c: aws.Client, target_principal: Str, task_policy_arn: Policy
     let r = c.send(call_assume_root(target_principal, task_policy_arn, duration_seconds, minimum_session_token_size))?
     let v = (aws.read_xml(r, "sts AssumeRoot")?).child("AssumeRootResult") ?? xml.nothing()
     Ok(AssumeRootResponse {
-        credentials: v.child("Credentials").map(|x| r_credentials(x)),
+        credentials: v.child("Credentials").map(r_credentials),
         source_identity: v.child("SourceIdentity").map(|x| x.text),
         session_token_utilization: v.child("SessionTokenUtilization").map(|x| x.text.parse_int() ?? 0),
         session_token_size: v.child("SessionTokenSize").map(|x| x.text.parse_int() ?? 0),
@@ -189,7 +189,7 @@ pub fn get_delegated_access_token(c: aws.Client, trade_in_token: secret.Secret[S
     let r = c.send(call_get_delegated_access_token(trade_in_token))?
     let v = (aws.read_xml(r, "sts GetDelegatedAccessToken")?).child("GetDelegatedAccessTokenResult") ?? xml.nothing()
     Ok(GetDelegatedAccessTokenResponse {
-        credentials: v.child("Credentials").map(|x| r_credentials(x)),
+        credentials: v.child("Credentials").map(r_credentials),
         packed_policy_size: v.child("PackedPolicySize").map(|x| x.text.parse_int() ?? 0),
         assumed_principal: v.child("AssumedPrincipal").map(|x| x.text),
     })
@@ -209,8 +209,8 @@ pub fn get_federation_token(c: aws.Client, name: Str, policy: Option[Str] = None
     let r = c.send(call_get_federation_token(name, policy, policy_arns, duration_seconds, tags, minimum_session_token_size))?
     let v = (aws.read_xml(r, "sts GetFederationToken")?).child("GetFederationTokenResult") ?? xml.nothing()
     Ok(GetFederationTokenResponse {
-        credentials: v.child("Credentials").map(|x| r_credentials(x)),
-        federated_user: v.child("FederatedUser").map(|x| r_federated_user(x)),
+        credentials: v.child("Credentials").map(r_credentials),
+        federated_user: v.child("FederatedUser").map(r_federated_user),
         packed_policy_size: v.child("PackedPolicySize").map(|x| x.text.parse_int() ?? 0),
         session_token_utilization: v.child("SessionTokenUtilization").map(|x| x.text.parse_int() ?? 0),
         session_token_size: v.child("SessionTokenSize").map(|x| x.text.parse_int() ?? 0),
@@ -235,7 +235,7 @@ pub fn get_session_token(c: aws.Client, duration_seconds: Option[Int] = None, se
     let r = c.send(call_get_session_token(duration_seconds, serial_number, token_code, minimum_session_token_size))?
     let v = (aws.read_xml(r, "sts GetSessionToken")?).child("GetSessionTokenResult") ?? xml.nothing()
     Ok(GetSessionTokenResponse {
-        credentials: v.child("Credentials").map(|x| r_credentials(x)),
+        credentials: v.child("Credentials").map(r_credentials),
         session_token_utilization: v.child("SessionTokenUtilization").map(|x| x.text.parse_int() ?? 0),
         session_token_size: v.child("SessionTokenSize").map(|x| x.text.parse_int() ?? 0),
     })

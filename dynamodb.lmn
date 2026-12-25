@@ -13,14 +13,14 @@ pub fn batch_execute_statement(c: aws.Client, statements: List[BatchStatementReq
     let r = c.send(call_batch_execute_statement(statements, return_consumed_capacity))?
     let v = aws.read_json(r, "dynamodb BatchExecuteStatement")?
     Ok(BatchExecuteStatementOutput {
-        responses: ((aws.at(v, "Responses") ?? json.Null).as_list() ?? []).map(|x| r_batch_statement_response(x)),
-        consumed_capacity: ((aws.at(v, "ConsumedCapacity") ?? json.Null).as_list() ?? []).map(|x| r_consumed_capacity(x)),
+        responses: ((aws.at(v, "Responses") ?? json.Null).as_list() ?? []).map(r_batch_statement_response),
+        consumed_capacity: ((aws.at(v, "ConsumedCapacity") ?? json.Null).as_list() ?? []).map(r_consumed_capacity),
     })
 }
 
 fn call_batch_execute_statement(statements: List[BatchStatementRequest], return_consumed_capacity: Option[Str]) -> aws.Call {
     let mut o: List[json.Field] = []
-    o.push(json.field("Statements", json.Arr(statements.map(|x| w_batch_statement_request(x)))))
+    o.push(json.field("Statements", json.Arr(statements.map(w_batch_statement_request))))
     if let Some(x) = return_consumed_capacity {
         o.push(json.field("ReturnConsumedCapacity", json.Str(x)))
     }
@@ -39,7 +39,7 @@ pub fn batch_get_item(c: aws.Client, request_items: List[(Str, KeysAndAttributes
     Ok(BatchGetItemOutput {
         responses: map(aws.fields(aws.at(v, "Responses") ?? json.Null).map(|x| (x.0, (x.1.as_list() ?? []).map(|x| map(aws.fields(x).map(|x| (x.0, r_attribute_value(x.1)))))))),
         unprocessed_keys: map(aws.fields(aws.at(v, "UnprocessedKeys") ?? json.Null).map(|x| (x.0, r_keys_and_attributes(x.1)))),
-        consumed_capacity: ((aws.at(v, "ConsumedCapacity") ?? json.Null).as_list() ?? []).map(|x| r_consumed_capacity(x)),
+        consumed_capacity: ((aws.at(v, "ConsumedCapacity") ?? json.Null).as_list() ?? []).map(r_consumed_capacity),
     })
 }
 
@@ -64,15 +64,15 @@ pub fn batch_write_item(c: aws.Client, request_items: List[(Str, List[WriteReque
     let r = c.send(call_batch_write_item(request_items, return_consumed_capacity, return_item_collection_metrics))?
     let v = aws.read_json(r, "dynamodb BatchWriteItem")?
     Ok(BatchWriteItemOutput {
-        unprocessed_items: map(aws.fields(aws.at(v, "UnprocessedItems") ?? json.Null).map(|x| (x.0, (x.1.as_list() ?? []).map(|x| r_write_request(x))))),
-        item_collection_metrics: map(aws.fields(aws.at(v, "ItemCollectionMetrics") ?? json.Null).map(|x| (x.0, (x.1.as_list() ?? []).map(|x| r_item_collection_metrics(x))))),
-        consumed_capacity: ((aws.at(v, "ConsumedCapacity") ?? json.Null).as_list() ?? []).map(|x| r_consumed_capacity(x)),
+        unprocessed_items: map(aws.fields(aws.at(v, "UnprocessedItems") ?? json.Null).map(|x| (x.0, (x.1.as_list() ?? []).map(r_write_request)))),
+        item_collection_metrics: map(aws.fields(aws.at(v, "ItemCollectionMetrics") ?? json.Null).map(|x| (x.0, (x.1.as_list() ?? []).map(r_item_collection_metrics)))),
+        consumed_capacity: ((aws.at(v, "ConsumedCapacity") ?? json.Null).as_list() ?? []).map(r_consumed_capacity),
     })
 }
 
 fn call_batch_write_item(request_items: List[(Str, List[WriteRequest])], return_consumed_capacity: Option[Str], return_item_collection_metrics: Option[Str]) -> aws.Call {
     let mut o: List[json.Field] = []
-    o.push(json.field("RequestItems", json.Obj(request_items.map(|x| json.field(x.0, json.Arr(x.1.map(|x| w_write_request(x))))))))
+    o.push(json.field("RequestItems", json.Obj(request_items.map(|x| json.field(x.0, json.Arr(x.1.map(w_write_request)))))))
     if let Some(x) = return_consumed_capacity {
         o.push(json.field("ReturnConsumedCapacity", json.Str(x)))
     }
@@ -90,7 +90,7 @@ pub fn create_backup(c: aws.Client, table_name: Str, backup_name: Str) -> Result
     let r = c.send(call_create_backup(table_name, backup_name))?
     let v = aws.read_json(r, "dynamodb CreateBackup")?
     Ok(CreateBackupOutput {
-        backup_details: aws.at(v, "BackupDetails").map(|x| r_backup_details(x)),
+        backup_details: aws.at(v, "BackupDetails").map(r_backup_details),
     })
 }
 
@@ -108,14 +108,14 @@ pub fn create_global_table(c: aws.Client, global_table_name: Str, replication_gr
     let r = c.send(call_create_global_table(global_table_name, replication_group))?
     let v = aws.read_json(r, "dynamodb CreateGlobalTable")?
     Ok(CreateGlobalTableOutput {
-        global_table_description: aws.at(v, "GlobalTableDescription").map(|x| r_global_table_description(x)),
+        global_table_description: aws.at(v, "GlobalTableDescription").map(r_global_table_description),
     })
 }
 
 fn call_create_global_table(global_table_name: Str, replication_group: List[Replica]) -> aws.Call {
     let mut o: List[json.Field] = []
     o.push(json.field("GlobalTableName", json.Str(global_table_name)))
-    o.push(json.field("ReplicationGroup", json.Arr(replication_group.map(|x| w_replica(x)))))
+    o.push(json.field("ReplicationGroup", json.Arr(replication_group.map(w_replica))))
     { aws.call("dynamodb", "dynamodb", "CreateGlobalTable", "POST", "/") with headers: [("content-type", "application/x-amz-json-1.0"), ("x-amz-target", "DynamoDB_20120810.CreateGlobalTable")], body: json.stringify(json.Obj(o)).to_bytes() }
 }
 
@@ -129,7 +129,7 @@ pub fn create_table(c: aws.Client, table_name: Str, attribute_definitions: List[
     let r = c.send(call_create_table(table_name, attribute_definitions, key_schema, local_secondary_indexes, global_secondary_indexes, billing_mode, provisioned_throughput, stream_specification, sse_specification, tags, table_class, deletion_protection_enabled, warm_throughput, resource_policy, on_demand_throughput, global_table_source_arn, global_table_settings_replication_mode, vector_indexes))?
     let v = aws.read_json(r, "dynamodb CreateTable")?
     Ok(CreateTableOutput {
-        table_description: aws.at(v, "TableDescription").map(|x| r_table_description(x)),
+        table_description: aws.at(v, "TableDescription").map(r_table_description),
     })
 }
 
@@ -137,16 +137,16 @@ fn call_create_table(table_name: Str, attribute_definitions: List[AttributeDefin
     let mut o: List[json.Field] = []
     o.push(json.field("TableName", json.Str(table_name)))
     if !attribute_definitions.is_empty() {
-        o.push(json.field("AttributeDefinitions", json.Arr(attribute_definitions.map(|x| w_attribute_definition(x)))))
+        o.push(json.field("AttributeDefinitions", json.Arr(attribute_definitions.map(w_attribute_definition))))
     }
     if !key_schema.is_empty() {
-        o.push(json.field("KeySchema", json.Arr(key_schema.map(|x| w_key_schema_element(x)))))
+        o.push(json.field("KeySchema", json.Arr(key_schema.map(w_key_schema_element))))
     }
     if !local_secondary_indexes.is_empty() {
-        o.push(json.field("LocalSecondaryIndexes", json.Arr(local_secondary_indexes.map(|x| w_local_secondary_index(x)))))
+        o.push(json.field("LocalSecondaryIndexes", json.Arr(local_secondary_indexes.map(w_local_secondary_index))))
     }
     if !global_secondary_indexes.is_empty() {
-        o.push(json.field("GlobalSecondaryIndexes", json.Arr(global_secondary_indexes.map(|x| w_global_secondary_index(x)))))
+        o.push(json.field("GlobalSecondaryIndexes", json.Arr(global_secondary_indexes.map(w_global_secondary_index))))
     }
     if let Some(x) = billing_mode {
         o.push(json.field("BillingMode", json.Str(x)))
@@ -161,7 +161,7 @@ fn call_create_table(table_name: Str, attribute_definitions: List[AttributeDefin
         o.push(json.field("SSESpecification", w_sse_specification(x)))
     }
     if !tags.is_empty() {
-        o.push(json.field("Tags", json.Arr(tags.map(|x| w_tag(x)))))
+        o.push(json.field("Tags", json.Arr(tags.map(w_tag))))
     }
     if let Some(x) = table_class {
         o.push(json.field("TableClass", json.Str(x)))
@@ -185,7 +185,7 @@ fn call_create_table(table_name: Str, attribute_definitions: List[AttributeDefin
         o.push(json.field("GlobalTableSettingsReplicationMode", json.Str(x)))
     }
     if !vector_indexes.is_empty() {
-        o.push(json.field("VectorIndexes", json.Arr(vector_indexes.map(|x| w_vector_index(x)))))
+        o.push(json.field("VectorIndexes", json.Arr(vector_indexes.map(w_vector_index))))
     }
     { aws.call("dynamodb", "dynamodb", "CreateTable", "POST", "/") with headers: [("content-type", "application/x-amz-json-1.0"), ("x-amz-target", "DynamoDB_20120810.CreateTable")], body: json.stringify(json.Obj(o)).to_bytes() }
 }
@@ -197,7 +197,7 @@ pub fn delete_backup(c: aws.Client, backup_arn: Str) -> Result[DeleteBackupOutpu
     let r = c.send(call_delete_backup(backup_arn))?
     let v = aws.read_json(r, "dynamodb DeleteBackup")?
     Ok(DeleteBackupOutput {
-        backup_description: aws.at(v, "BackupDescription").map(|x| r_backup_description(x)),
+        backup_description: aws.at(v, "BackupDescription").map(r_backup_description),
     })
 }
 
@@ -223,8 +223,8 @@ pub fn delete_item(c: aws.Client, table_name: Str, key: List[(Str, AttributeValu
     let v = aws.read_json(r, "dynamodb DeleteItem")?
     Ok(DeleteItemOutput {
         attributes: map(aws.fields(aws.at(v, "Attributes") ?? json.Null).map(|x| (x.0, r_attribute_value(x.1)))),
-        consumed_capacity: aws.at(v, "ConsumedCapacity").map(|x| r_consumed_capacity(x)),
-        item_collection_metrics: aws.at(v, "ItemCollectionMetrics").map(|x| r_item_collection_metrics(x)),
+        consumed_capacity: aws.at(v, "ConsumedCapacity").map(r_consumed_capacity),
+        item_collection_metrics: aws.at(v, "ItemCollectionMetrics").map(r_item_collection_metrics),
     })
 }
 
@@ -292,7 +292,7 @@ pub fn delete_table(c: aws.Client, table_name: Str) -> Result[DeleteTableOutput,
     let r = c.send(call_delete_table(table_name))?
     let v = aws.read_json(r, "dynamodb DeleteTable")?
     Ok(DeleteTableOutput {
-        table_description: aws.at(v, "TableDescription").map(|x| r_table_description(x)),
+        table_description: aws.at(v, "TableDescription").map(r_table_description),
     })
 }
 
@@ -309,7 +309,7 @@ pub fn describe_backup(c: aws.Client, backup_arn: Str) -> Result[DescribeBackupO
     let r = c.send(call_describe_backup(backup_arn))?
     let v = aws.read_json(r, "dynamodb DescribeBackup")?
     Ok(DescribeBackupOutput {
-        backup_description: aws.at(v, "BackupDescription").map(|x| r_backup_description(x)),
+        backup_description: aws.at(v, "BackupDescription").map(r_backup_description),
     })
 }
 
@@ -327,7 +327,7 @@ pub fn describe_continuous_backups(c: aws.Client, table_name: Str) -> Result[Des
     let r = c.send(call_describe_continuous_backups(table_name))?
     let v = aws.read_json(r, "dynamodb DescribeContinuousBackups")?
     Ok(DescribeContinuousBackupsOutput {
-        continuous_backups_description: aws.at(v, "ContinuousBackupsDescription").map(|x| r_continuous_backups_description(x)),
+        continuous_backups_description: aws.at(v, "ContinuousBackupsDescription").map(r_continuous_backups_description),
     })
 }
 
@@ -348,8 +348,8 @@ pub fn describe_contributor_insights(c: aws.Client, table_name: Str, index_name:
         index_name: aws.at(v, "IndexName").map(|x| x.as_str() ?? ""),
         contributor_insights_rule_list: ((aws.at(v, "ContributorInsightsRuleList") ?? json.Null).as_list() ?? []).map(|x| x.as_str() ?? ""),
         contributor_insights_status: aws.at(v, "ContributorInsightsStatus").map(|x| x.as_str() ?? ""),
-        last_update_date_time: aws.at(v, "LastUpdateDateTime").map(|x| aws.when(x)),
-        failure_exception: aws.at(v, "FailureException").map(|x| r_failure_exception(x)),
+        last_update_date_time: aws.at(v, "LastUpdateDateTime").map(aws.when),
+        failure_exception: aws.at(v, "FailureException").map(r_failure_exception),
         contributor_insights_mode: aws.at(v, "ContributorInsightsMode").map(|x| x.as_str() ?? ""),
     })
 }
@@ -368,7 +368,7 @@ pub fn describe_endpoints(c: aws.Client) -> Result[DescribeEndpointsResponse, aw
     let r = c.send(call_describe_endpoints())?
     let v = aws.read_json(r, "dynamodb DescribeEndpoints")?
     Ok(DescribeEndpointsResponse {
-        endpoints: ((aws.at(v, "Endpoints") ?? json.Null).as_list() ?? []).map(|x| r_endpoint(x)),
+        endpoints: ((aws.at(v, "Endpoints") ?? json.Null).as_list() ?? []).map(r_endpoint),
     })
 }
 
@@ -384,7 +384,7 @@ pub fn describe_export(c: aws.Client, export_arn: Str) -> Result[DescribeExportO
     let r = c.send(call_describe_export(export_arn))?
     let v = aws.read_json(r, "dynamodb DescribeExport")?
     Ok(DescribeExportOutput {
-        export_description: aws.at(v, "ExportDescription").map(|x| r_export_description(x)),
+        export_description: aws.at(v, "ExportDescription").map(r_export_description),
     })
 }
 
@@ -401,7 +401,7 @@ pub fn describe_global_table(c: aws.Client, global_table_name: Str) -> Result[De
     let r = c.send(call_describe_global_table(global_table_name))?
     let v = aws.read_json(r, "dynamodb DescribeGlobalTable")?
     Ok(DescribeGlobalTableOutput {
-        global_table_description: aws.at(v, "GlobalTableDescription").map(|x| r_global_table_description(x)),
+        global_table_description: aws.at(v, "GlobalTableDescription").map(r_global_table_description),
     })
 }
 
@@ -419,7 +419,7 @@ pub fn describe_global_table_settings(c: aws.Client, global_table_name: Str) -> 
     let v = aws.read_json(r, "dynamodb DescribeGlobalTableSettings")?
     Ok(DescribeGlobalTableSettingsOutput {
         global_table_name: aws.at(v, "GlobalTableName").map(|x| x.as_str() ?? ""),
-        replica_settings: ((aws.at(v, "ReplicaSettings") ?? json.Null).as_list() ?? []).map(|x| r_replica_settings_description(x)),
+        replica_settings: ((aws.at(v, "ReplicaSettings") ?? json.Null).as_list() ?? []).map(r_replica_settings_description),
     })
 }
 
@@ -453,7 +453,7 @@ pub fn describe_kinesis_streaming_destination(c: aws.Client, table_name: Str) ->
     let v = aws.read_json(r, "dynamodb DescribeKinesisStreamingDestination")?
     Ok(DescribeKinesisStreamingDestinationOutput {
         table_name: aws.at(v, "TableName").map(|x| x.as_str() ?? ""),
-        kinesis_data_stream_destinations: ((aws.at(v, "KinesisDataStreamDestinations") ?? json.Null).as_list() ?? []).map(|x| r_kinesis_data_stream_destination(x)),
+        kinesis_data_stream_destinations: ((aws.at(v, "KinesisDataStreamDestinations") ?? json.Null).as_list() ?? []).map(r_kinesis_data_stream_destination),
     })
 }
 
@@ -492,7 +492,7 @@ pub fn describe_table(c: aws.Client, table_name: Str) -> Result[DescribeTableOut
     let r = c.send(call_describe_table(table_name))?
     let v = aws.read_json(r, "dynamodb DescribeTable")?
     Ok(DescribeTableOutput {
-        table: aws.at(v, "Table").map(|x| r_table_description(x)),
+        table: aws.at(v, "Table").map(r_table_description),
     })
 }
 
@@ -508,7 +508,7 @@ pub fn describe_table_replica_auto_scaling(c: aws.Client, table_name: Str) -> Re
     let r = c.send(call_describe_table_replica_auto_scaling(table_name))?
     let v = aws.read_json(r, "dynamodb DescribeTableReplicaAutoScaling")?
     Ok(DescribeTableReplicaAutoScalingOutput {
-        table_auto_scaling_description: aws.at(v, "TableAutoScalingDescription").map(|x| r_table_auto_scaling_description(x)),
+        table_auto_scaling_description: aws.at(v, "TableAutoScalingDescription").map(r_table_auto_scaling_description),
     })
 }
 
@@ -525,7 +525,7 @@ pub fn describe_time_to_live(c: aws.Client, table_name: Str) -> Result[DescribeT
     let r = c.send(call_describe_time_to_live(table_name))?
     let v = aws.read_json(r, "dynamodb DescribeTimeToLive")?
     Ok(DescribeTimeToLiveOutput {
-        time_to_live_description: aws.at(v, "TimeToLiveDescription").map(|x| r_time_to_live_description(x)),
+        time_to_live_description: aws.at(v, "TimeToLiveDescription").map(r_time_to_live_description),
     })
 }
 
@@ -546,7 +546,7 @@ pub fn disable_kinesis_streaming_destination(c: aws.Client, table_name: Str, str
         table_name: aws.at(v, "TableName").map(|x| x.as_str() ?? ""),
         stream_arn: aws.at(v, "StreamArn").map(|x| x.as_str() ?? ""),
         destination_status: aws.at(v, "DestinationStatus").map(|x| x.as_str() ?? ""),
-        enable_kinesis_streaming_configuration: aws.at(v, "EnableKinesisStreamingConfiguration").map(|x| r_enable_kinesis_streaming_configuration(x)),
+        enable_kinesis_streaming_configuration: aws.at(v, "EnableKinesisStreamingConfiguration").map(r_enable_kinesis_streaming_configuration),
     })
 }
 
@@ -572,7 +572,7 @@ pub fn enable_kinesis_streaming_destination(c: aws.Client, table_name: Str, stre
         table_name: aws.at(v, "TableName").map(|x| x.as_str() ?? ""),
         stream_arn: aws.at(v, "StreamArn").map(|x| x.as_str() ?? ""),
         destination_status: aws.at(v, "DestinationStatus").map(|x| x.as_str() ?? ""),
-        enable_kinesis_streaming_configuration: aws.at(v, "EnableKinesisStreamingConfiguration").map(|x| r_enable_kinesis_streaming_configuration(x)),
+        enable_kinesis_streaming_configuration: aws.at(v, "EnableKinesisStreamingConfiguration").map(r_enable_kinesis_streaming_configuration),
     })
 }
 
@@ -601,7 +601,7 @@ pub fn execute_statement(c: aws.Client, statement: Str, parameters: List[Attribu
     Ok(ExecuteStatementOutput {
         items: ((aws.at(v, "Items") ?? json.Null).as_list() ?? []).map(|x| map(aws.fields(x).map(|x| (x.0, r_attribute_value(x.1))))),
         next_token: aws.at(v, "NextToken").map(|x| x.as_str() ?? ""),
-        consumed_capacity: aws.at(v, "ConsumedCapacity").map(|x| r_consumed_capacity(x)),
+        consumed_capacity: aws.at(v, "ConsumedCapacity").map(r_consumed_capacity),
         last_evaluated_key: map(aws.fields(aws.at(v, "LastEvaluatedKey") ?? json.Null).map(|x| (x.0, r_attribute_value(x.1)))),
     })
 }
@@ -610,7 +610,7 @@ fn call_execute_statement(statement: Str, parameters: List[AttributeValue], cons
     let mut o: List[json.Field] = []
     o.push(json.field("Statement", json.Str(statement)))
     if !parameters.is_empty() {
-        o.push(json.field("Parameters", json.Arr(parameters.map(|x| w_attribute_value(x)))))
+        o.push(json.field("Parameters", json.Arr(parameters.map(w_attribute_value))))
     }
     if let Some(x) = consistent_read {
         o.push(json.field("ConsistentRead", json.Bool(x)))
@@ -641,15 +641,15 @@ pub fn execute_transaction(c: aws.Client, transact_statements: List[Parameterize
     let r = c.send(call_execute_transaction(c, transact_statements, client_request_token, return_consumed_capacity))?
     let v = aws.read_json(r, "dynamodb ExecuteTransaction")?
     Ok(ExecuteTransactionOutput {
-        responses: ((aws.at(v, "Responses") ?? json.Null).as_list() ?? []).map(|x| r_item_response(x)),
-        consumed_capacity: ((aws.at(v, "ConsumedCapacity") ?? json.Null).as_list() ?? []).map(|x| r_consumed_capacity(x)),
+        responses: ((aws.at(v, "Responses") ?? json.Null).as_list() ?? []).map(r_item_response),
+        consumed_capacity: ((aws.at(v, "ConsumedCapacity") ?? json.Null).as_list() ?? []).map(r_consumed_capacity),
     })
 }
 
 fn call_execute_transaction(c: aws.Client, transact_statements: List[ParameterizedStatement], client_request_token: Option[Str], return_consumed_capacity: Option[Str]) -> aws.Call {
     let client_request_token = Some(client_request_token ?? c.once())
     let mut o: List[json.Field] = []
-    o.push(json.field("TransactStatements", json.Arr(transact_statements.map(|x| w_parameterized_statement(x)))))
+    o.push(json.field("TransactStatements", json.Arr(transact_statements.map(w_parameterized_statement))))
     if let Some(x) = client_request_token {
         o.push(json.field("ClientRequestToken", json.Str(x)))
     }
@@ -670,7 +670,7 @@ pub fn export_table_to_point_in_time(c: aws.Client, table_arn: Str, s3_bucket: S
     let r = c.send(call_export_table_to_point_in_time(c, table_arn, s3_bucket, export_time, client_token, s3_bucket_owner, s3_prefix, s3_sse_algorithm, s3_sse_kms_key_id, export_format, export_type, incremental_export_specification, filter_specification))?
     let v = aws.read_json(r, "dynamodb ExportTableToPointInTime")?
     Ok(ExportTableToPointInTimeOutput {
-        export_description: aws.at(v, "ExportDescription").map(|x| r_export_description(x)),
+        export_description: aws.at(v, "ExportDescription").map(r_export_description),
     })
 }
 
@@ -723,7 +723,7 @@ pub fn get_item(c: aws.Client, table_name: Str, key: List[(Str, AttributeValue)]
     let v = aws.read_json(r, "dynamodb GetItem")?
     Ok(GetItemOutput {
         item: map(aws.fields(aws.at(v, "Item") ?? json.Null).map(|x| (x.0, r_attribute_value(x.1)))),
-        consumed_capacity: aws.at(v, "ConsumedCapacity").map(|x| r_consumed_capacity(x)),
+        consumed_capacity: aws.at(v, "ConsumedCapacity").map(r_consumed_capacity),
     })
 }
 
@@ -732,7 +732,7 @@ fn call_get_item(table_name: Str, key: List[(Str, AttributeValue)], attributes_t
     o.push(json.field("TableName", json.Str(table_name)))
     o.push(json.field("Key", json.Obj(key.map(|x| json.field(x.0, w_attribute_value(x.1))))))
     if !attributes_to_get.is_empty() {
-        o.push(json.field("AttributesToGet", json.Arr(attributes_to_get.map(|x| json.Str(x)))))
+        o.push(json.field("AttributesToGet", json.Arr(attributes_to_get.map(json.Str))))
     }
     if let Some(x) = consistent_read {
         o.push(json.field("ConsistentRead", json.Bool(x)))
@@ -807,7 +807,7 @@ pub fn list_backups(c: aws.Client, table_name: Option[Str] = None, limit: Option
     let r = c.send(call_list_backups(table_name, limit, time_range_lower_bound, time_range_upper_bound, exclusive_start_backup_arn, backup_type))?
     let v = aws.read_json(r, "dynamodb ListBackups")?
     Ok(ListBackupsOutput {
-        backup_summaries: ((aws.at(v, "BackupSummaries") ?? json.Null).as_list() ?? []).map(|x| r_backup_summary(x)),
+        backup_summaries: ((aws.at(v, "BackupSummaries") ?? json.Null).as_list() ?? []).map(r_backup_summary),
         last_evaluated_backup_arn: aws.at(v, "LastEvaluatedBackupArn").map(|x| x.as_str() ?? ""),
     })
 }
@@ -842,7 +842,7 @@ pub fn list_contributor_insights(c: aws.Client, table_name: Option[Str] = None, 
     let r = c.send(call_list_contributor_insights(table_name, next_token, max_results))?
     let v = aws.read_json(r, "dynamodb ListContributorInsights")?
     Ok(ListContributorInsightsOutput {
-        contributor_insights_summaries: ((aws.at(v, "ContributorInsightsSummaries") ?? json.Null).as_list() ?? []).map(|x| r_contributor_insights_summary(x)),
+        contributor_insights_summaries: ((aws.at(v, "ContributorInsightsSummaries") ?? json.Null).as_list() ?? []).map(r_contributor_insights_summary),
         next_token: aws.at(v, "NextToken").map(|x| x.as_str() ?? ""),
     })
 }
@@ -868,7 +868,7 @@ pub fn list_exports(c: aws.Client, table_arn: Option[Str] = None, max_results: O
     let r = c.send(call_list_exports(table_arn, max_results, next_token))?
     let v = aws.read_json(r, "dynamodb ListExports")?
     Ok(ListExportsOutput {
-        export_summaries: ((aws.at(v, "ExportSummaries") ?? json.Null).as_list() ?? []).map(|x| r_export_summary(x)),
+        export_summaries: ((aws.at(v, "ExportSummaries") ?? json.Null).as_list() ?? []).map(r_export_summary),
         next_token: aws.at(v, "NextToken").map(|x| x.as_str() ?? ""),
     })
 }
@@ -893,7 +893,7 @@ pub fn list_global_tables(c: aws.Client, exclusive_start_global_table_name: Opti
     let r = c.send(call_list_global_tables(exclusive_start_global_table_name, limit, region_name))?
     let v = aws.read_json(r, "dynamodb ListGlobalTables")?
     Ok(ListGlobalTablesOutput {
-        global_tables: ((aws.at(v, "GlobalTables") ?? json.Null).as_list() ?? []).map(|x| r_global_table(x)),
+        global_tables: ((aws.at(v, "GlobalTables") ?? json.Null).as_list() ?? []).map(r_global_table),
         last_evaluated_global_table_name: aws.at(v, "LastEvaluatedGlobalTableName").map(|x| x.as_str() ?? ""),
     })
 }
@@ -918,7 +918,7 @@ pub fn list_imports(c: aws.Client, table_arn: Option[Str] = None, page_size: Opt
     let r = c.send(call_list_imports(table_arn, page_size, next_token))?
     let v = aws.read_json(r, "dynamodb ListImports")?
     Ok(ListImportsOutput {
-        import_summary_list: ((aws.at(v, "ImportSummaryList") ?? json.Null).as_list() ?? []).map(|x| r_import_summary(x)),
+        import_summary_list: ((aws.at(v, "ImportSummaryList") ?? json.Null).as_list() ?? []).map(r_import_summary),
         next_token: aws.at(v, "NextToken").map(|x| x.as_str() ?? ""),
     })
 }
@@ -967,7 +967,7 @@ pub fn list_tags_of_resource(c: aws.Client, resource_arn: Str, next_token: Optio
     let r = c.send(call_list_tags_of_resource(resource_arn, next_token))?
     let v = aws.read_json(r, "dynamodb ListTagsOfResource")?
     Ok(ListTagsOfResourceOutput {
-        tags: ((aws.at(v, "Tags") ?? json.Null).as_list() ?? []).map(|x| r_tag(x)),
+        tags: ((aws.at(v, "Tags") ?? json.Null).as_list() ?? []).map(r_tag),
         next_token: aws.at(v, "NextToken").map(|x| x.as_str() ?? ""),
     })
 }
@@ -997,8 +997,8 @@ pub fn put_item(c: aws.Client, table_name: Str, item: List[(Str, AttributeValue)
     let v = aws.read_json(r, "dynamodb PutItem")?
     Ok(PutItemOutput {
         attributes: map(aws.fields(aws.at(v, "Attributes") ?? json.Null).map(|x| (x.0, r_attribute_value(x.1)))),
-        consumed_capacity: aws.at(v, "ConsumedCapacity").map(|x| r_consumed_capacity(x)),
-        item_collection_metrics: aws.at(v, "ItemCollectionMetrics").map(|x| r_item_collection_metrics(x)),
+        consumed_capacity: aws.at(v, "ConsumedCapacity").map(r_consumed_capacity),
+        item_collection_metrics: aws.at(v, "ItemCollectionMetrics").map(r_item_collection_metrics),
     })
 }
 
@@ -1078,7 +1078,7 @@ pub fn query(c: aws.Client, table_name: Str, index_name: Option[Str] = None, sel
         count: aws.at(v, "Count").map(|x| x.as_int() ?? 0),
         scanned_count: aws.at(v, "ScannedCount").map(|x| x.as_int() ?? 0),
         last_evaluated_key: map(aws.fields(aws.at(v, "LastEvaluatedKey") ?? json.Null).map(|x| (x.0, r_attribute_value(x.1)))),
-        consumed_capacity: aws.at(v, "ConsumedCapacity").map(|x| r_consumed_capacity(x)),
+        consumed_capacity: aws.at(v, "ConsumedCapacity").map(r_consumed_capacity),
     })
 }
 
@@ -1092,7 +1092,7 @@ fn call_query(table_name: Str, index_name: Option[Str], select_: Option[Str], at
         o.push(json.field("Select", json.Str(x)))
     }
     if !attributes_to_get.is_empty() {
-        o.push(json.field("AttributesToGet", json.Arr(attributes_to_get.map(|x| json.Str(x)))))
+        o.push(json.field("AttributesToGet", json.Arr(attributes_to_get.map(json.Str))))
     }
     if let Some(x) = limit {
         o.push(json.field("Limit", json.Int(x)))
@@ -1145,7 +1145,7 @@ pub fn restore_table_from_backup(c: aws.Client, target_table_name: Str, backup_a
     let r = c.send(call_restore_table_from_backup(target_table_name, backup_arn, billing_mode_override, global_secondary_index_override, local_secondary_index_override, provisioned_throughput_override, on_demand_throughput_override, sse_specification_override, vector_index_override))?
     let v = aws.read_json(r, "dynamodb RestoreTableFromBackup")?
     Ok(RestoreTableFromBackupOutput {
-        table_description: aws.at(v, "TableDescription").map(|x| r_table_description(x)),
+        table_description: aws.at(v, "TableDescription").map(r_table_description),
     })
 }
 
@@ -1157,10 +1157,10 @@ fn call_restore_table_from_backup(target_table_name: Str, backup_arn: Str, billi
         o.push(json.field("BillingModeOverride", json.Str(x)))
     }
     if !global_secondary_index_override.is_empty() {
-        o.push(json.field("GlobalSecondaryIndexOverride", json.Arr(global_secondary_index_override.map(|x| w_global_secondary_index(x)))))
+        o.push(json.field("GlobalSecondaryIndexOverride", json.Arr(global_secondary_index_override.map(w_global_secondary_index))))
     }
     if !local_secondary_index_override.is_empty() {
-        o.push(json.field("LocalSecondaryIndexOverride", json.Arr(local_secondary_index_override.map(|x| w_local_secondary_index(x)))))
+        o.push(json.field("LocalSecondaryIndexOverride", json.Arr(local_secondary_index_override.map(w_local_secondary_index))))
     }
     if let Some(x) = provisioned_throughput_override {
         o.push(json.field("ProvisionedThroughputOverride", w_provisioned_throughput(x)))
@@ -1172,7 +1172,7 @@ fn call_restore_table_from_backup(target_table_name: Str, backup_arn: Str, billi
         o.push(json.field("SSESpecificationOverride", w_sse_specification(x)))
     }
     if !vector_index_override.is_empty() {
-        o.push(json.field("VectorIndexOverride", json.Arr(vector_index_override.map(|x| w_vector_index(x)))))
+        o.push(json.field("VectorIndexOverride", json.Arr(vector_index_override.map(w_vector_index))))
     }
     { aws.call("dynamodb", "dynamodb", "RestoreTableFromBackup", "POST", "/") with headers: [("content-type", "application/x-amz-json-1.0"), ("x-amz-target", "DynamoDB_20120810.RestoreTableFromBackup")], body: json.stringify(json.Obj(o)).to_bytes() }
 }
@@ -1188,7 +1188,7 @@ pub fn restore_table_to_point_in_time(c: aws.Client, target_table_name: Str, sou
     let r = c.send(call_restore_table_to_point_in_time(target_table_name, source_table_arn, source_table_name, use_latest_restorable_time, restore_date_time, billing_mode_override, global_secondary_index_override, local_secondary_index_override, provisioned_throughput_override, on_demand_throughput_override, sse_specification_override, vector_index_override))?
     let v = aws.read_json(r, "dynamodb RestoreTableToPointInTime")?
     Ok(RestoreTableToPointInTimeOutput {
-        table_description: aws.at(v, "TableDescription").map(|x| r_table_description(x)),
+        table_description: aws.at(v, "TableDescription").map(r_table_description),
     })
 }
 
@@ -1211,10 +1211,10 @@ fn call_restore_table_to_point_in_time(target_table_name: Str, source_table_arn:
         o.push(json.field("BillingModeOverride", json.Str(x)))
     }
     if !global_secondary_index_override.is_empty() {
-        o.push(json.field("GlobalSecondaryIndexOverride", json.Arr(global_secondary_index_override.map(|x| w_global_secondary_index(x)))))
+        o.push(json.field("GlobalSecondaryIndexOverride", json.Arr(global_secondary_index_override.map(w_global_secondary_index))))
     }
     if !local_secondary_index_override.is_empty() {
-        o.push(json.field("LocalSecondaryIndexOverride", json.Arr(local_secondary_index_override.map(|x| w_local_secondary_index(x)))))
+        o.push(json.field("LocalSecondaryIndexOverride", json.Arr(local_secondary_index_override.map(w_local_secondary_index))))
     }
     if let Some(x) = provisioned_throughput_override {
         o.push(json.field("ProvisionedThroughputOverride", w_provisioned_throughput(x)))
@@ -1226,7 +1226,7 @@ fn call_restore_table_to_point_in_time(target_table_name: Str, source_table_arn:
         o.push(json.field("SSESpecificationOverride", w_sse_specification(x)))
     }
     if !vector_index_override.is_empty() {
-        o.push(json.field("VectorIndexOverride", json.Arr(vector_index_override.map(|x| w_vector_index(x)))))
+        o.push(json.field("VectorIndexOverride", json.Arr(vector_index_override.map(w_vector_index))))
     }
     { aws.call("dynamodb", "dynamodb", "RestoreTableToPointInTime", "POST", "/") with headers: [("content-type", "application/x-amz-json-1.0"), ("x-amz-target", "DynamoDB_20120810.RestoreTableToPointInTime")], body: json.stringify(json.Obj(o)).to_bytes() }
 }
@@ -1247,7 +1247,7 @@ pub fn scan(c: aws.Client, table_name: Str, index_name: Option[Str] = None, attr
         count: aws.at(v, "Count").map(|x| x.as_int() ?? 0),
         scanned_count: aws.at(v, "ScannedCount").map(|x| x.as_int() ?? 0),
         last_evaluated_key: map(aws.fields(aws.at(v, "LastEvaluatedKey") ?? json.Null).map(|x| (x.0, r_attribute_value(x.1)))),
-        consumed_capacity: aws.at(v, "ConsumedCapacity").map(|x| r_consumed_capacity(x)),
+        consumed_capacity: aws.at(v, "ConsumedCapacity").map(r_consumed_capacity),
     })
 }
 
@@ -1258,7 +1258,7 @@ fn call_scan(table_name: Str, index_name: Option[Str], attributes_to_get: List[S
         o.push(json.field("IndexName", json.Str(x)))
     }
     if !attributes_to_get.is_empty() {
-        o.push(json.field("AttributesToGet", json.Arr(attributes_to_get.map(|x| json.Str(x)))))
+        o.push(json.field("AttributesToGet", json.Arr(attributes_to_get.map(json.Str))))
     }
     if let Some(x) = limit {
         o.push(json.field("Limit", json.Int(x)))
@@ -1312,8 +1312,8 @@ pub fn search_vectors(c: aws.Client, table_name: Str, index_name: Str, search_ve
     let r = c.send(call_search_vectors(table_name, index_name, search_vector, top_k, return_consumed_capacity, expression_attribute_names, expression_attribute_values, projection_expression, search_condition_expression))?
     let v = aws.read_json(r, "dynamodb SearchVectors")?
     Ok(SearchVectorsOutput {
-        consumed_capacity: aws.at(v, "ConsumedCapacity").map(|x| r_vector_capacity(x)),
-        search_results: ((aws.at(v, "SearchResults") ?? json.Null).as_list() ?? []).map(|x| r_search_result_item(x)),
+        consumed_capacity: aws.at(v, "ConsumedCapacity").map(r_vector_capacity),
+        search_results: ((aws.at(v, "SearchResults") ?? json.Null).as_list() ?? []).map(r_search_result_item),
     })
 }
 
@@ -1321,7 +1321,7 @@ fn call_search_vectors(table_name: Str, index_name: Str, search_vector: List[Att
     let mut o: List[json.Field] = []
     o.push(json.field("TableName", json.Str(table_name)))
     o.push(json.field("IndexName", json.Str(index_name)))
-    o.push(json.field("SearchVector", json.Arr(search_vector.map(|x| w_attribute_value(x)))))
+    o.push(json.field("SearchVector", json.Arr(search_vector.map(w_attribute_value))))
     o.push(json.field("TopK", json.Int(top_k)))
     if let Some(x) = return_consumed_capacity {
         o.push(json.field("ReturnConsumedCapacity", json.Str(x)))
@@ -1353,7 +1353,7 @@ pub fn tag_resource(c: aws.Client, resource_arn: Str, tags: List[Tag]) -> Result
 fn call_tag_resource(resource_arn: Str, tags: List[Tag]) -> aws.Call {
     let mut o: List[json.Field] = []
     o.push(json.field("ResourceArn", json.Str(resource_arn)))
-    o.push(json.field("Tags", json.Arr(tags.map(|x| w_tag(x)))))
+    o.push(json.field("Tags", json.Arr(tags.map(w_tag))))
     { aws.call("dynamodb", "dynamodb", "TagResource", "POST", "/") with headers: [("content-type", "application/x-amz-json-1.0"), ("x-amz-target", "DynamoDB_20120810.TagResource")], body: json.stringify(json.Obj(o)).to_bytes() }
 }
 
@@ -1369,14 +1369,14 @@ pub fn transact_get_items(c: aws.Client, transact_items: List[TransactGetItem], 
     let r = c.send(call_transact_get_items(transact_items, return_consumed_capacity))?
     let v = aws.read_json(r, "dynamodb TransactGetItems")?
     Ok(TransactGetItemsOutput {
-        consumed_capacity: ((aws.at(v, "ConsumedCapacity") ?? json.Null).as_list() ?? []).map(|x| r_consumed_capacity(x)),
-        responses: ((aws.at(v, "Responses") ?? json.Null).as_list() ?? []).map(|x| r_item_response(x)),
+        consumed_capacity: ((aws.at(v, "ConsumedCapacity") ?? json.Null).as_list() ?? []).map(r_consumed_capacity),
+        responses: ((aws.at(v, "Responses") ?? json.Null).as_list() ?? []).map(r_item_response),
     })
 }
 
 fn call_transact_get_items(transact_items: List[TransactGetItem], return_consumed_capacity: Option[Str]) -> aws.Call {
     let mut o: List[json.Field] = []
-    o.push(json.field("TransactItems", json.Arr(transact_items.map(|x| w_transact_get_item(x)))))
+    o.push(json.field("TransactItems", json.Arr(transact_items.map(w_transact_get_item))))
     if let Some(x) = return_consumed_capacity {
         o.push(json.field("ReturnConsumedCapacity", json.Str(x)))
     }
@@ -1395,15 +1395,15 @@ pub fn transact_write_items(c: aws.Client, transact_items: List[TransactWriteIte
     let r = c.send(call_transact_write_items(c, transact_items, return_consumed_capacity, return_item_collection_metrics, client_request_token))?
     let v = aws.read_json(r, "dynamodb TransactWriteItems")?
     Ok(TransactWriteItemsOutput {
-        consumed_capacity: ((aws.at(v, "ConsumedCapacity") ?? json.Null).as_list() ?? []).map(|x| r_consumed_capacity(x)),
-        item_collection_metrics: map(aws.fields(aws.at(v, "ItemCollectionMetrics") ?? json.Null).map(|x| (x.0, (x.1.as_list() ?? []).map(|x| r_item_collection_metrics(x))))),
+        consumed_capacity: ((aws.at(v, "ConsumedCapacity") ?? json.Null).as_list() ?? []).map(r_consumed_capacity),
+        item_collection_metrics: map(aws.fields(aws.at(v, "ItemCollectionMetrics") ?? json.Null).map(|x| (x.0, (x.1.as_list() ?? []).map(r_item_collection_metrics)))),
     })
 }
 
 fn call_transact_write_items(c: aws.Client, transact_items: List[TransactWriteItem], return_consumed_capacity: Option[Str], return_item_collection_metrics: Option[Str], client_request_token: Option[Str]) -> aws.Call {
     let client_request_token = Some(client_request_token ?? c.once())
     let mut o: List[json.Field] = []
-    o.push(json.field("TransactItems", json.Arr(transact_items.map(|x| w_transact_write_item(x)))))
+    o.push(json.field("TransactItems", json.Arr(transact_items.map(w_transact_write_item))))
     if let Some(x) = return_consumed_capacity {
         o.push(json.field("ReturnConsumedCapacity", json.Str(x)))
     }
@@ -1428,7 +1428,7 @@ pub fn untag_resource(c: aws.Client, resource_arn: Str, tag_keys: List[Str]) -> 
 fn call_untag_resource(resource_arn: Str, tag_keys: List[Str]) -> aws.Call {
     let mut o: List[json.Field] = []
     o.push(json.field("ResourceArn", json.Str(resource_arn)))
-    o.push(json.field("TagKeys", json.Arr(tag_keys.map(|x| json.Str(x)))))
+    o.push(json.field("TagKeys", json.Arr(tag_keys.map(json.Str))))
     { aws.call("dynamodb", "dynamodb", "UntagResource", "POST", "/") with headers: [("content-type", "application/x-amz-json-1.0"), ("x-amz-target", "DynamoDB_20120810.UntagResource")], body: json.stringify(json.Obj(o)).to_bytes() }
 }
 
@@ -1440,7 +1440,7 @@ pub fn update_continuous_backups(c: aws.Client, table_name: Str, point_in_time_r
     let r = c.send(call_update_continuous_backups(table_name, point_in_time_recovery_specification))?
     let v = aws.read_json(r, "dynamodb UpdateContinuousBackups")?
     Ok(UpdateContinuousBackupsOutput {
-        continuous_backups_description: aws.at(v, "ContinuousBackupsDescription").map(|x| r_continuous_backups_description(x)),
+        continuous_backups_description: aws.at(v, "ContinuousBackupsDescription").map(r_continuous_backups_description),
     })
 }
 
@@ -1487,14 +1487,14 @@ pub fn update_global_table(c: aws.Client, global_table_name: Str, replica_update
     let r = c.send(call_update_global_table(global_table_name, replica_updates))?
     let v = aws.read_json(r, "dynamodb UpdateGlobalTable")?
     Ok(UpdateGlobalTableOutput {
-        global_table_description: aws.at(v, "GlobalTableDescription").map(|x| r_global_table_description(x)),
+        global_table_description: aws.at(v, "GlobalTableDescription").map(r_global_table_description),
     })
 }
 
 fn call_update_global_table(global_table_name: Str, replica_updates: List[ReplicaUpdate]) -> aws.Call {
     let mut o: List[json.Field] = []
     o.push(json.field("GlobalTableName", json.Str(global_table_name)))
-    o.push(json.field("ReplicaUpdates", json.Arr(replica_updates.map(|x| w_replica_update(x)))))
+    o.push(json.field("ReplicaUpdates", json.Arr(replica_updates.map(w_replica_update))))
     { aws.call("dynamodb", "dynamodb", "UpdateGlobalTable", "POST", "/") with headers: [("content-type", "application/x-amz-json-1.0"), ("x-amz-target", "DynamoDB_20120810.UpdateGlobalTable")], body: json.stringify(json.Obj(o)).to_bytes() }
 }
 
@@ -1508,7 +1508,7 @@ pub fn update_global_table_settings(c: aws.Client, global_table_name: Str, globa
     let v = aws.read_json(r, "dynamodb UpdateGlobalTableSettings")?
     Ok(UpdateGlobalTableSettingsOutput {
         global_table_name: aws.at(v, "GlobalTableName").map(|x| x.as_str() ?? ""),
-        replica_settings: ((aws.at(v, "ReplicaSettings") ?? json.Null).as_list() ?? []).map(|x| r_replica_settings_description(x)),
+        replica_settings: ((aws.at(v, "ReplicaSettings") ?? json.Null).as_list() ?? []).map(r_replica_settings_description),
     })
 }
 
@@ -1525,10 +1525,10 @@ fn call_update_global_table_settings(global_table_name: Str, global_table_billin
         o.push(json.field("GlobalTableProvisionedWriteCapacityAutoScalingSettingsUpdate", w_auto_scaling_settings_update(x)))
     }
     if !global_table_global_secondary_index_settings_update.is_empty() {
-        o.push(json.field("GlobalTableGlobalSecondaryIndexSettingsUpdate", json.Arr(global_table_global_secondary_index_settings_update.map(|x| w_global_table_global_secondary_index_settings_update(x)))))
+        o.push(json.field("GlobalTableGlobalSecondaryIndexSettingsUpdate", json.Arr(global_table_global_secondary_index_settings_update.map(w_global_table_global_secondary_index_settings_update))))
     }
     if !replica_settings_update.is_empty() {
-        o.push(json.field("ReplicaSettingsUpdate", json.Arr(replica_settings_update.map(|x| w_replica_settings_update(x)))))
+        o.push(json.field("ReplicaSettingsUpdate", json.Arr(replica_settings_update.map(w_replica_settings_update))))
     }
     { aws.call("dynamodb", "dynamodb", "UpdateGlobalTableSettings", "POST", "/") with headers: [("content-type", "application/x-amz-json-1.0"), ("x-amz-target", "DynamoDB_20120810.UpdateGlobalTableSettings")], body: json.stringify(json.Obj(o)).to_bytes() }
 }
@@ -1550,8 +1550,8 @@ pub fn update_item(c: aws.Client, table_name: Str, key: List[(Str, AttributeValu
     let v = aws.read_json(r, "dynamodb UpdateItem")?
     Ok(UpdateItemOutput {
         attributes: map(aws.fields(aws.at(v, "Attributes") ?? json.Null).map(|x| (x.0, r_attribute_value(x.1)))),
-        consumed_capacity: aws.at(v, "ConsumedCapacity").map(|x| r_consumed_capacity(x)),
-        item_collection_metrics: aws.at(v, "ItemCollectionMetrics").map(|x| r_item_collection_metrics(x)),
+        consumed_capacity: aws.at(v, "ConsumedCapacity").map(r_consumed_capacity),
+        item_collection_metrics: aws.at(v, "ItemCollectionMetrics").map(r_item_collection_metrics),
     })
 }
 
@@ -1606,7 +1606,7 @@ pub fn update_kinesis_streaming_destination(c: aws.Client, table_name: Str, stre
         table_name: aws.at(v, "TableName").map(|x| x.as_str() ?? ""),
         stream_arn: aws.at(v, "StreamArn").map(|x| x.as_str() ?? ""),
         destination_status: aws.at(v, "DestinationStatus").map(|x| x.as_str() ?? ""),
-        update_kinesis_streaming_configuration: aws.at(v, "UpdateKinesisStreamingConfiguration").map(|x| r_update_kinesis_streaming_configuration(x)),
+        update_kinesis_streaming_configuration: aws.at(v, "UpdateKinesisStreamingConfiguration").map(r_update_kinesis_streaming_configuration),
     })
 }
 
@@ -1633,7 +1633,7 @@ pub fn update_table(c: aws.Client, table_name: Str, attribute_definitions: List[
     let r = c.send(call_update_table(table_name, attribute_definitions, billing_mode, provisioned_throughput, global_secondary_index_updates, stream_specification, sse_specification, replica_updates, table_class, deletion_protection_enabled, multi_region_consistency, global_table_witness_updates, on_demand_throughput, warm_throughput, global_table_settings_replication_mode, vector_index_updates))?
     let v = aws.read_json(r, "dynamodb UpdateTable")?
     Ok(UpdateTableOutput {
-        table_description: aws.at(v, "TableDescription").map(|x| r_table_description(x)),
+        table_description: aws.at(v, "TableDescription").map(r_table_description),
     })
 }
 
@@ -1641,7 +1641,7 @@ fn call_update_table(table_name: Str, attribute_definitions: List[AttributeDefin
     let mut o: List[json.Field] = []
     o.push(json.field("TableName", json.Str(table_name)))
     if !attribute_definitions.is_empty() {
-        o.push(json.field("AttributeDefinitions", json.Arr(attribute_definitions.map(|x| w_attribute_definition(x)))))
+        o.push(json.field("AttributeDefinitions", json.Arr(attribute_definitions.map(w_attribute_definition))))
     }
     if let Some(x) = billing_mode {
         o.push(json.field("BillingMode", json.Str(x)))
@@ -1650,7 +1650,7 @@ fn call_update_table(table_name: Str, attribute_definitions: List[AttributeDefin
         o.push(json.field("ProvisionedThroughput", w_provisioned_throughput(x)))
     }
     if !global_secondary_index_updates.is_empty() {
-        o.push(json.field("GlobalSecondaryIndexUpdates", json.Arr(global_secondary_index_updates.map(|x| w_global_secondary_index_update(x)))))
+        o.push(json.field("GlobalSecondaryIndexUpdates", json.Arr(global_secondary_index_updates.map(w_global_secondary_index_update))))
     }
     if let Some(x) = stream_specification {
         o.push(json.field("StreamSpecification", w_stream_specification(x)))
@@ -1659,7 +1659,7 @@ fn call_update_table(table_name: Str, attribute_definitions: List[AttributeDefin
         o.push(json.field("SSESpecification", w_sse_specification(x)))
     }
     if !replica_updates.is_empty() {
-        o.push(json.field("ReplicaUpdates", json.Arr(replica_updates.map(|x| w_replication_group_update(x)))))
+        o.push(json.field("ReplicaUpdates", json.Arr(replica_updates.map(w_replication_group_update))))
     }
     if let Some(x) = table_class {
         o.push(json.field("TableClass", json.Str(x)))
@@ -1671,7 +1671,7 @@ fn call_update_table(table_name: Str, attribute_definitions: List[AttributeDefin
         o.push(json.field("MultiRegionConsistency", json.Str(x)))
     }
     if !global_table_witness_updates.is_empty() {
-        o.push(json.field("GlobalTableWitnessUpdates", json.Arr(global_table_witness_updates.map(|x| w_global_table_witness_group_update(x)))))
+        o.push(json.field("GlobalTableWitnessUpdates", json.Arr(global_table_witness_updates.map(w_global_table_witness_group_update))))
     }
     if let Some(x) = on_demand_throughput {
         o.push(json.field("OnDemandThroughput", w_on_demand_throughput(x)))
@@ -1683,7 +1683,7 @@ fn call_update_table(table_name: Str, attribute_definitions: List[AttributeDefin
         o.push(json.field("GlobalTableSettingsReplicationMode", json.Str(x)))
     }
     if !vector_index_updates.is_empty() {
-        o.push(json.field("VectorIndexUpdates", json.Arr(vector_index_updates.map(|x| w_vector_index_update(x)))))
+        o.push(json.field("VectorIndexUpdates", json.Arr(vector_index_updates.map(w_vector_index_update))))
     }
     { aws.call("dynamodb", "dynamodb", "UpdateTable", "POST", "/") with headers: [("content-type", "application/x-amz-json-1.0"), ("x-amz-target", "DynamoDB_20120810.UpdateTable")], body: json.stringify(json.Obj(o)).to_bytes() }
 }
@@ -1695,7 +1695,7 @@ pub fn update_table_replica_auto_scaling(c: aws.Client, table_name: Str, global_
     let r = c.send(call_update_table_replica_auto_scaling(table_name, global_secondary_index_updates, provisioned_write_capacity_auto_scaling_update, replica_updates))?
     let v = aws.read_json(r, "dynamodb UpdateTableReplicaAutoScaling")?
     Ok(UpdateTableReplicaAutoScalingOutput {
-        table_auto_scaling_description: aws.at(v, "TableAutoScalingDescription").map(|x| r_table_auto_scaling_description(x)),
+        table_auto_scaling_description: aws.at(v, "TableAutoScalingDescription").map(r_table_auto_scaling_description),
     })
 }
 
@@ -1703,13 +1703,13 @@ fn call_update_table_replica_auto_scaling(table_name: Str, global_secondary_inde
     let mut o: List[json.Field] = []
     o.push(json.field("TableName", json.Str(table_name)))
     if !global_secondary_index_updates.is_empty() {
-        o.push(json.field("GlobalSecondaryIndexUpdates", json.Arr(global_secondary_index_updates.map(|x| w_global_secondary_index_auto_scaling_update(x)))))
+        o.push(json.field("GlobalSecondaryIndexUpdates", json.Arr(global_secondary_index_updates.map(w_global_secondary_index_auto_scaling_update))))
     }
     if let Some(x) = provisioned_write_capacity_auto_scaling_update {
         o.push(json.field("ProvisionedWriteCapacityAutoScalingUpdate", w_auto_scaling_settings_update(x)))
     }
     if !replica_updates.is_empty() {
-        o.push(json.field("ReplicaUpdates", json.Arr(replica_updates.map(|x| w_replica_auto_scaling_update(x)))))
+        o.push(json.field("ReplicaUpdates", json.Arr(replica_updates.map(w_replica_auto_scaling_update))))
     }
     { aws.call("dynamodb", "dynamodb", "UpdateTableReplicaAutoScaling", "POST", "/") with headers: [("content-type", "application/x-amz-json-1.0"), ("x-amz-target", "DynamoDB_20120810.UpdateTableReplicaAutoScaling")], body: json.stringify(json.Obj(o)).to_bytes() }
 }
@@ -1723,7 +1723,7 @@ pub fn update_time_to_live(c: aws.Client, table_name: Str, time_to_live_specific
     let r = c.send(call_update_time_to_live(table_name, time_to_live_specification))?
     let v = aws.read_json(r, "dynamodb UpdateTimeToLive")?
     Ok(UpdateTimeToLiveOutput {
-        time_to_live_specification: aws.at(v, "TimeToLiveSpecification").map(|x| r_time_to_live_specification(x)),
+        time_to_live_specification: aws.at(v, "TimeToLiveSpecification").map(r_time_to_live_specification),
     })
 }
 
@@ -3431,11 +3431,11 @@ fn w_attribute_value(v: AttributeValue) -> json.Value {
         AttributeValue.S(x) => json.Obj([json.field("S", json.Str(x))]),
         AttributeValue.N(x) => json.Obj([json.field("N", json.Str(x))]),
         AttributeValue.B(x) => json.Obj([json.field("B", aws.from_blob(x))]),
-        AttributeValue.SS(x) => json.Obj([json.field("SS", json.Arr(x.map(|x| json.Str(x))))]),
-        AttributeValue.NS(x) => json.Obj([json.field("NS", json.Arr(x.map(|x| json.Str(x))))]),
-        AttributeValue.BS(x) => json.Obj([json.field("BS", json.Arr(x.map(|x| aws.from_blob(x))))]),
+        AttributeValue.SS(x) => json.Obj([json.field("SS", json.Arr(x.map(json.Str)))]),
+        AttributeValue.NS(x) => json.Obj([json.field("NS", json.Arr(x.map(json.Str)))]),
+        AttributeValue.BS(x) => json.Obj([json.field("BS", json.Arr(x.map(aws.from_blob)))]),
         AttributeValue.M(x) => json.Obj([json.field("M", json.Obj(x.entries().map(|x| json.field(x.0, w_attribute_value(x.1)))))]),
-        AttributeValue.L(x) => json.Obj([json.field("L", json.Arr(x.map(|x| w_attribute_value(x))))]),
+        AttributeValue.L(x) => json.Obj([json.field("L", json.Arr(x.map(w_attribute_value)))]),
         AttributeValue.NULL(x) => json.Obj([json.field("NULL", json.Bool(x))]),
         AttributeValue.BOOL(x) => json.Obj([json.field("BOOL", json.Bool(x))]),
         AttributeValue.Other(_) => json.Null,
@@ -3501,7 +3501,7 @@ fn w_batch_statement_request(v: BatchStatementRequest) -> json.Value {
     let mut o: List[json.Field] = []
     o.push(json.field("Statement", json.Str(v.statement)))
     if !v.parameters.is_empty() {
-        o.push(json.field("Parameters", json.Arr(v.parameters.map(|x| w_attribute_value(x)))))
+        o.push(json.field("Parameters", json.Arr(v.parameters.map(w_attribute_value))))
     }
     if let Some(x) = v.consistent_read {
         o.push(json.field("ConsistentRead", json.Bool(x)))
@@ -3515,7 +3515,7 @@ fn w_batch_statement_request(v: BatchStatementRequest) -> json.Value {
 fn w_condition(v: Condition) -> json.Value {
     let mut o: List[json.Field] = []
     if !v.attribute_value_list.is_empty() {
-        o.push(json.field("AttributeValueList", json.Arr(v.attribute_value_list.map(|x| w_attribute_value(x)))))
+        o.push(json.field("AttributeValueList", json.Arr(v.attribute_value_list.map(w_attribute_value))))
     }
     o.push(json.field("ComparisonOperator", json.Str(v.comparison_operator)))
     json.Obj(o)
@@ -3541,7 +3541,7 @@ fn w_condition_check(v: ConditionCheck) -> json.Value {
 fn w_create_global_secondary_index_action(v: CreateGlobalSecondaryIndexAction) -> json.Value {
     let mut o: List[json.Field] = []
     o.push(json.field("IndexName", json.Str(v.index_name)))
-    o.push(json.field("KeySchema", json.Arr(v.key_schema.map(|x| w_key_schema_element(x)))))
+    o.push(json.field("KeySchema", json.Arr(v.key_schema.map(w_key_schema_element))))
     o.push(json.field("Projection", w_projection(v.projection)))
     if let Some(x) = v.provisioned_throughput {
         o.push(json.field("ProvisionedThroughput", w_provisioned_throughput(x)))
@@ -3580,7 +3580,7 @@ fn w_create_replication_group_member_action(v: CreateReplicationGroupMemberActio
         o.push(json.field("OnDemandThroughputOverride", w_on_demand_throughput_override(x)))
     }
     if !v.global_secondary_indexes.is_empty() {
-        o.push(json.field("GlobalSecondaryIndexes", json.Arr(v.global_secondary_indexes.map(|x| w_replica_global_secondary_index(x)))))
+        o.push(json.field("GlobalSecondaryIndexes", json.Arr(v.global_secondary_indexes.map(w_replica_global_secondary_index))))
     }
     if let Some(x) = v.table_class_override {
         o.push(json.field("TableClassOverride", json.Str(x)))
@@ -3593,7 +3593,7 @@ fn w_create_vector_index_action(v: CreateVectorIndexAction) -> json.Value {
     o.push(json.field("IndexName", json.Str(v.index_name)))
     o.push(json.field("VectorAttribute", w_vector_attribute_definition(v.vector_attribute)))
     if !v.search_schema.is_empty() {
-        o.push(json.field("SearchSchema", json.Arr(v.search_schema.map(|x| w_search_schema_element(x)))))
+        o.push(json.field("SearchSchema", json.Arr(v.search_schema.map(w_search_schema_element))))
     }
     o.push(json.field("Projection", w_projection(v.projection)))
     o.push(json.field("Dimensions", json.Int(v.dimensions)))
@@ -3607,7 +3607,7 @@ fn w_csv_options(v: CsvOptions) -> json.Value {
         o.push(json.field("Delimiter", json.Str(x)))
     }
     if !v.header_list.is_empty() {
-        o.push(json.field("HeaderList", json.Arr(v.header_list.map(|x| json.Str(x)))))
+        o.push(json.field("HeaderList", json.Arr(v.header_list.map(json.Str))))
     }
     json.Obj(o)
 }
@@ -3687,7 +3687,7 @@ fn w_expected_attribute_value(v: ExpectedAttributeValue) -> json.Value {
         o.push(json.field("ComparisonOperator", json.Str(x)))
     }
     if !v.attribute_value_list.is_empty() {
-        o.push(json.field("AttributeValueList", json.Arr(v.attribute_value_list.map(|x| w_attribute_value(x)))))
+        o.push(json.field("AttributeValueList", json.Arr(v.attribute_value_list.map(w_attribute_value))))
     }
     json.Obj(o)
 }
@@ -3728,7 +3728,7 @@ fn w_get(v: Get) -> json.Value {
 fn w_global_secondary_index(v: GlobalSecondaryIndex) -> json.Value {
     let mut o: List[json.Field] = []
     o.push(json.field("IndexName", json.Str(v.index_name)))
-    o.push(json.field("KeySchema", json.Arr(v.key_schema.map(|x| w_key_schema_element(x)))))
+    o.push(json.field("KeySchema", json.Arr(v.key_schema.map(w_key_schema_element))))
     o.push(json.field("Projection", w_projection(v.projection)))
     if let Some(x) = v.provisioned_throughput {
         o.push(json.field("ProvisionedThroughput", w_provisioned_throughput(x)))
@@ -3823,7 +3823,7 @@ fn w_keys_and_attributes(v: KeysAndAttributes) -> json.Value {
     let mut o: List[json.Field] = []
     o.push(json.field("Keys", json.Arr(v.keys.map(|x| json.Obj(x.entries().map(|x| json.field(x.0, w_attribute_value(x.1))))))))
     if !v.attributes_to_get.is_empty() {
-        o.push(json.field("AttributesToGet", json.Arr(v.attributes_to_get.map(|x| json.Str(x)))))
+        o.push(json.field("AttributesToGet", json.Arr(v.attributes_to_get.map(json.Str))))
     }
     if let Some(x) = v.consistent_read {
         o.push(json.field("ConsistentRead", json.Bool(x)))
@@ -3840,7 +3840,7 @@ fn w_keys_and_attributes(v: KeysAndAttributes) -> json.Value {
 fn w_local_secondary_index(v: LocalSecondaryIndex) -> json.Value {
     let mut o: List[json.Field] = []
     o.push(json.field("IndexName", json.Str(v.index_name)))
-    o.push(json.field("KeySchema", json.Arr(v.key_schema.map(|x| w_key_schema_element(x)))))
+    o.push(json.field("KeySchema", json.Arr(v.key_schema.map(w_key_schema_element))))
     o.push(json.field("Projection", w_projection(v.projection)))
     json.Obj(o)
 }
@@ -3868,7 +3868,7 @@ fn w_parameterized_statement(v: ParameterizedStatement) -> json.Value {
     let mut o: List[json.Field] = []
     o.push(json.field("Statement", json.Str(v.statement)))
     if !v.parameters.is_empty() {
-        o.push(json.field("Parameters", json.Arr(v.parameters.map(|x| w_attribute_value(x)))))
+        o.push(json.field("Parameters", json.Arr(v.parameters.map(w_attribute_value))))
     }
     if let Some(x) = v.return_values_on_condition_check_failure {
         o.push(json.field("ReturnValuesOnConditionCheckFailure", json.Str(x)))
@@ -3891,7 +3891,7 @@ fn w_projection(v: Projection) -> json.Value {
         o.push(json.field("ProjectionType", json.Str(x)))
     }
     if !v.non_key_attributes.is_empty() {
-        o.push(json.field("NonKeyAttributes", json.Arr(v.non_key_attributes.map(|x| json.Str(x)))))
+        o.push(json.field("NonKeyAttributes", json.Arr(v.non_key_attributes.map(json.Str))))
     }
     json.Obj(o)
 }
@@ -3948,7 +3948,7 @@ fn w_replica_auto_scaling_update(v: ReplicaAutoScalingUpdate) -> json.Value {
     let mut o: List[json.Field] = []
     o.push(json.field("RegionName", json.Str(v.region_name)))
     if !v.replica_global_secondary_index_updates.is_empty() {
-        o.push(json.field("ReplicaGlobalSecondaryIndexUpdates", json.Arr(v.replica_global_secondary_index_updates.map(|x| w_replica_global_secondary_index_auto_scaling_update(x)))))
+        o.push(json.field("ReplicaGlobalSecondaryIndexUpdates", json.Arr(v.replica_global_secondary_index_updates.map(w_replica_global_secondary_index_auto_scaling_update))))
     }
     if let Some(x) = v.replica_provisioned_read_capacity_auto_scaling_update {
         o.push(json.field("ReplicaProvisionedReadCapacityAutoScalingUpdate", w_auto_scaling_settings_update(x)))
@@ -4001,7 +4001,7 @@ fn w_replica_settings_update(v: ReplicaSettingsUpdate) -> json.Value {
         o.push(json.field("ReplicaProvisionedReadCapacityAutoScalingSettingsUpdate", w_auto_scaling_settings_update(x)))
     }
     if !v.replica_global_secondary_index_settings_update.is_empty() {
-        o.push(json.field("ReplicaGlobalSecondaryIndexSettingsUpdate", json.Arr(v.replica_global_secondary_index_settings_update.map(|x| w_replica_global_secondary_index_settings_update(x)))))
+        o.push(json.field("ReplicaGlobalSecondaryIndexSettingsUpdate", json.Arr(v.replica_global_secondary_index_settings_update.map(w_replica_global_secondary_index_settings_update))))
     }
     if let Some(x) = v.replica_table_class {
         o.push(json.field("ReplicaTableClass", json.Str(x)))
@@ -4079,8 +4079,8 @@ fn w_stream_specification(v: StreamSpecification) -> json.Value {
 fn w_table_creation_parameters(v: TableCreationParameters) -> json.Value {
     let mut o: List[json.Field] = []
     o.push(json.field("TableName", json.Str(v.table_name)))
-    o.push(json.field("AttributeDefinitions", json.Arr(v.attribute_definitions.map(|x| w_attribute_definition(x)))))
-    o.push(json.field("KeySchema", json.Arr(v.key_schema.map(|x| w_key_schema_element(x)))))
+    o.push(json.field("AttributeDefinitions", json.Arr(v.attribute_definitions.map(w_attribute_definition))))
+    o.push(json.field("KeySchema", json.Arr(v.key_schema.map(w_key_schema_element))))
     if let Some(x) = v.billing_mode {
         o.push(json.field("BillingMode", json.Str(x)))
     }
@@ -4094,10 +4094,10 @@ fn w_table_creation_parameters(v: TableCreationParameters) -> json.Value {
         o.push(json.field("SSESpecification", w_sse_specification(x)))
     }
     if !v.global_secondary_indexes.is_empty() {
-        o.push(json.field("GlobalSecondaryIndexes", json.Arr(v.global_secondary_indexes.map(|x| w_global_secondary_index(x)))))
+        o.push(json.field("GlobalSecondaryIndexes", json.Arr(v.global_secondary_indexes.map(w_global_secondary_index))))
     }
     if !v.vector_indexes.is_empty() {
-        o.push(json.field("VectorIndexes", json.Arr(v.vector_indexes.map(|x| w_vector_index(x)))))
+        o.push(json.field("VectorIndexes", json.Arr(v.vector_indexes.map(w_vector_index))))
     }
     json.Obj(o)
 }
@@ -4195,7 +4195,7 @@ fn w_update_replication_group_member_action(v: UpdateReplicationGroupMemberActio
         o.push(json.field("OnDemandThroughputOverride", w_on_demand_throughput_override(x)))
     }
     if !v.global_secondary_indexes.is_empty() {
-        o.push(json.field("GlobalSecondaryIndexes", json.Arr(v.global_secondary_indexes.map(|x| w_replica_global_secondary_index(x)))))
+        o.push(json.field("GlobalSecondaryIndexes", json.Arr(v.global_secondary_indexes.map(w_replica_global_secondary_index))))
     }
     if let Some(x) = v.table_class_override {
         o.push(json.field("TableClassOverride", json.Str(x)))
@@ -4214,7 +4214,7 @@ fn w_vector_index(v: VectorIndex) -> json.Value {
     o.push(json.field("IndexName", json.Str(v.index_name)))
     o.push(json.field("VectorAttribute", w_vector_attribute_definition(v.vector_attribute)))
     if !v.search_schema.is_empty() {
-        o.push(json.field("SearchSchema", json.Arr(v.search_schema.map(|x| w_search_schema_element(x)))))
+        o.push(json.field("SearchSchema", json.Arr(v.search_schema.map(w_search_schema_element))))
     }
     o.push(json.field("Projection", w_projection(v.projection)))
     o.push(json.field("Dimensions", json.Int(v.dimensions)))
@@ -4257,7 +4257,7 @@ fn w_write_request(v: WriteRequest) -> json.Value {
 
 fn r_archival_summary(v: json.Value) -> ArchivalSummary {
     ArchivalSummary {
-        archival_date_time: aws.at(v, "ArchivalDateTime").map(|x| aws.when(x)),
+        archival_date_time: aws.at(v, "ArchivalDateTime").map(aws.when),
         archival_reason: aws.at(v, "ArchivalReason").map(|x| x.as_str() ?? ""),
         archival_backup_arn: aws.at(v, "ArchivalBackupArn").map(|x| x.as_str() ?? ""),
     }
@@ -4287,13 +4287,13 @@ fn r_attribute_value(v: json.Value) -> AttributeValue {
         return AttributeValue.NS((x.as_list() ?? []).map(|x| x.as_str() ?? ""))
     }
     if let Some(x) = aws.at(v, "BS") {
-        return AttributeValue.BS((x.as_list() ?? []).map(|x| aws.blob(x)))
+        return AttributeValue.BS((x.as_list() ?? []).map(aws.blob))
     }
     if let Some(x) = aws.at(v, "M") {
         return AttributeValue.M(map(aws.fields(x).map(|x| (x.0, r_attribute_value(x.1)))))
     }
     if let Some(x) = aws.at(v, "L") {
-        return AttributeValue.L((x.as_list() ?? []).map(|x| r_attribute_value(x)))
+        return AttributeValue.L((x.as_list() ?? []).map(r_attribute_value))
     }
     if let Some(x) = aws.at(v, "NULL") {
         return AttributeValue.NULL(x.as_bool() ?? false)
@@ -4308,7 +4308,7 @@ fn r_attribute_value(v: json.Value) -> AttributeValue {
 fn r_auto_scaling_policy_description(v: json.Value) -> AutoScalingPolicyDescription {
     AutoScalingPolicyDescription {
         policy_name: aws.at(v, "PolicyName").map(|x| x.as_str() ?? ""),
-        target_tracking_scaling_policy_configuration: aws.at(v, "TargetTrackingScalingPolicyConfiguration").map(|x| r_auto_scaling_target_tracking_scaling_policy_configuration_description(x)),
+        target_tracking_scaling_policy_configuration: aws.at(v, "TargetTrackingScalingPolicyConfiguration").map(r_auto_scaling_target_tracking_scaling_policy_configuration_description),
     }
 }
 
@@ -4318,7 +4318,7 @@ fn r_auto_scaling_settings_description(v: json.Value) -> AutoScalingSettingsDesc
         maximum_units: aws.at(v, "MaximumUnits").map(|x| x.as_int() ?? 0),
         auto_scaling_disabled: aws.at(v, "AutoScalingDisabled").map(|x| x.as_bool() ?? false),
         auto_scaling_role_arn: aws.at(v, "AutoScalingRoleArn").map(|x| x.as_str() ?? ""),
-        scaling_policies: ((aws.at(v, "ScalingPolicies") ?? json.Null).as_list() ?? []).map(|x| r_auto_scaling_policy_description(x)),
+        scaling_policies: ((aws.at(v, "ScalingPolicies") ?? json.Null).as_list() ?? []).map(r_auto_scaling_policy_description),
     }
 }
 
@@ -4333,9 +4333,9 @@ fn r_auto_scaling_target_tracking_scaling_policy_configuration_description(v: js
 
 fn r_backup_description(v: json.Value) -> BackupDescription {
     BackupDescription {
-        backup_details: aws.at(v, "BackupDetails").map(|x| r_backup_details(x)),
-        source_table_details: aws.at(v, "SourceTableDetails").map(|x| r_source_table_details(x)),
-        source_table_feature_details: aws.at(v, "SourceTableFeatureDetails").map(|x| r_source_table_feature_details(x)),
+        backup_details: aws.at(v, "BackupDetails").map(r_backup_details),
+        source_table_details: aws.at(v, "SourceTableDetails").map(r_source_table_details),
+        source_table_feature_details: aws.at(v, "SourceTableFeatureDetails").map(r_source_table_feature_details),
     }
 }
 
@@ -4347,7 +4347,7 @@ fn r_backup_details(v: json.Value) -> BackupDetails {
         backup_status: (aws.at(v, "BackupStatus") ?? json.Null).as_str() ?? "",
         backup_type: (aws.at(v, "BackupType") ?? json.Null).as_str() ?? "",
         backup_creation_date_time: aws.when(aws.at(v, "BackupCreationDateTime") ?? json.Null),
-        backup_expiry_date_time: aws.at(v, "BackupExpiryDateTime").map(|x| aws.when(x)),
+        backup_expiry_date_time: aws.at(v, "BackupExpiryDateTime").map(aws.when),
     }
 }
 
@@ -4358,8 +4358,8 @@ fn r_backup_summary(v: json.Value) -> BackupSummary {
         table_arn: aws.at(v, "TableArn").map(|x| x.as_str() ?? ""),
         backup_arn: aws.at(v, "BackupArn").map(|x| x.as_str() ?? ""),
         backup_name: aws.at(v, "BackupName").map(|x| x.as_str() ?? ""),
-        backup_creation_date_time: aws.at(v, "BackupCreationDateTime").map(|x| aws.when(x)),
-        backup_expiry_date_time: aws.at(v, "BackupExpiryDateTime").map(|x| aws.when(x)),
+        backup_creation_date_time: aws.at(v, "BackupCreationDateTime").map(aws.when),
+        backup_expiry_date_time: aws.at(v, "BackupExpiryDateTime").map(aws.when),
         backup_status: aws.at(v, "BackupStatus").map(|x| x.as_str() ?? ""),
         backup_type: aws.at(v, "BackupType").map(|x| x.as_str() ?? ""),
         backup_size_bytes: aws.at(v, "BackupSizeBytes").map(|x| x.as_int() ?? 0),
@@ -4376,7 +4376,7 @@ fn r_batch_statement_error(v: json.Value) -> BatchStatementError {
 
 fn r_batch_statement_response(v: json.Value) -> BatchStatementResponse {
     BatchStatementResponse {
-        error: aws.at(v, "Error").map(|x| r_batch_statement_error(x)),
+        error: aws.at(v, "Error").map(r_batch_statement_error),
         table_name: aws.at(v, "TableName").map(|x| x.as_str() ?? ""),
         item: map(aws.fields(aws.at(v, "Item") ?? json.Null).map(|x| (x.0, r_attribute_value(x.1)))),
     }
@@ -4385,7 +4385,7 @@ fn r_batch_statement_response(v: json.Value) -> BatchStatementResponse {
 fn r_billing_mode_summary(v: json.Value) -> BillingModeSummary {
     BillingModeSummary {
         billing_mode: aws.at(v, "BillingMode").map(|x| x.as_str() ?? ""),
-        last_update_to_pay_per_request_date_time: aws.at(v, "LastUpdateToPayPerRequestDateTime").map(|x| aws.when(x)),
+        last_update_to_pay_per_request_date_time: aws.at(v, "LastUpdateToPayPerRequestDateTime").map(aws.when),
     }
 }
 
@@ -4403,7 +4403,7 @@ fn r_consumed_capacity(v: json.Value) -> ConsumedCapacity {
         capacity_units: aws.at(v, "CapacityUnits").map(|x| x.as_num() ?? 0.0),
         read_capacity_units: aws.at(v, "ReadCapacityUnits").map(|x| x.as_num() ?? 0.0),
         write_capacity_units: aws.at(v, "WriteCapacityUnits").map(|x| x.as_num() ?? 0.0),
-        table: aws.at(v, "Table").map(|x| r_capacity(x)),
+        table: aws.at(v, "Table").map(r_capacity),
         local_secondary_indexes: map(aws.fields(aws.at(v, "LocalSecondaryIndexes") ?? json.Null).map(|x| (x.0, r_capacity(x.1)))),
         global_secondary_indexes: map(aws.fields(aws.at(v, "GlobalSecondaryIndexes") ?? json.Null).map(|x| (x.0, r_capacity(x.1)))),
         vector_indexes: map(aws.fields(aws.at(v, "VectorIndexes") ?? json.Null).map(|x| (x.0, r_vector_capacity(x.1)))),
@@ -4413,7 +4413,7 @@ fn r_consumed_capacity(v: json.Value) -> ConsumedCapacity {
 fn r_continuous_backups_description(v: json.Value) -> ContinuousBackupsDescription {
     ContinuousBackupsDescription {
         continuous_backups_status: (aws.at(v, "ContinuousBackupsStatus") ?? json.Null).as_str() ?? "",
-        point_in_time_recovery_description: aws.at(v, "PointInTimeRecoveryDescription").map(|x| r_point_in_time_recovery_description(x)),
+        point_in_time_recovery_description: aws.at(v, "PointInTimeRecoveryDescription").map(r_point_in_time_recovery_description),
     }
 }
 
@@ -4456,12 +4456,12 @@ fn r_export_description(v: json.Value) -> ExportDescription {
     ExportDescription {
         export_arn: aws.at(v, "ExportArn").map(|x| x.as_str() ?? ""),
         export_status: aws.at(v, "ExportStatus").map(|x| x.as_str() ?? ""),
-        start_time: aws.at(v, "StartTime").map(|x| aws.when(x)),
-        end_time: aws.at(v, "EndTime").map(|x| aws.when(x)),
+        start_time: aws.at(v, "StartTime").map(aws.when),
+        end_time: aws.at(v, "EndTime").map(aws.when),
         export_manifest: aws.at(v, "ExportManifest").map(|x| x.as_str() ?? ""),
         table_arn: aws.at(v, "TableArn").map(|x| x.as_str() ?? ""),
         table_id: aws.at(v, "TableId").map(|x| x.as_str() ?? ""),
-        export_time: aws.at(v, "ExportTime").map(|x| aws.when(x)),
+        export_time: aws.at(v, "ExportTime").map(aws.when),
         client_token: aws.at(v, "ClientToken").map(|x| x.as_str() ?? ""),
         s3_bucket: aws.at(v, "S3Bucket").map(|x| x.as_str() ?? ""),
         s3_bucket_owner: aws.at(v, "S3BucketOwner").map(|x| x.as_str() ?? ""),
@@ -4474,8 +4474,8 @@ fn r_export_description(v: json.Value) -> ExportDescription {
         billed_size_bytes: aws.at(v, "BilledSizeBytes").map(|x| x.as_int() ?? 0),
         item_count: aws.at(v, "ItemCount").map(|x| x.as_int() ?? 0),
         export_type: aws.at(v, "ExportType").map(|x| x.as_str() ?? ""),
-        incremental_export_specification: aws.at(v, "IncrementalExportSpecification").map(|x| r_incremental_export_specification(x)),
-        filter_specification: aws.at(v, "FilterSpecification").map(|x| r_filter_specification(x)),
+        incremental_export_specification: aws.at(v, "IncrementalExportSpecification").map(r_incremental_export_specification),
+        filter_specification: aws.at(v, "FilterSpecification").map(r_filter_specification),
     }
 }
 
@@ -4507,37 +4507,37 @@ fn r_filter_specification(v: json.Value) -> FilterSpecification {
 fn r_global_secondary_index(v: json.Value) -> GlobalSecondaryIndex {
     GlobalSecondaryIndex {
         index_name: (aws.at(v, "IndexName") ?? json.Null).as_str() ?? "",
-        key_schema: ((aws.at(v, "KeySchema") ?? json.Null).as_list() ?? []).map(|x| r_key_schema_element(x)),
+        key_schema: ((aws.at(v, "KeySchema") ?? json.Null).as_list() ?? []).map(r_key_schema_element),
         projection: r_projection(aws.at(v, "Projection") ?? json.Null),
-        provisioned_throughput: aws.at(v, "ProvisionedThroughput").map(|x| r_provisioned_throughput(x)),
-        on_demand_throughput: aws.at(v, "OnDemandThroughput").map(|x| r_on_demand_throughput(x)),
-        warm_throughput: aws.at(v, "WarmThroughput").map(|x| r_warm_throughput(x)),
+        provisioned_throughput: aws.at(v, "ProvisionedThroughput").map(r_provisioned_throughput),
+        on_demand_throughput: aws.at(v, "OnDemandThroughput").map(r_on_demand_throughput),
+        warm_throughput: aws.at(v, "WarmThroughput").map(r_warm_throughput),
     }
 }
 
 fn r_global_secondary_index_description(v: json.Value) -> GlobalSecondaryIndexDescription {
     GlobalSecondaryIndexDescription {
         index_name: aws.at(v, "IndexName").map(|x| x.as_str() ?? ""),
-        key_schema: ((aws.at(v, "KeySchema") ?? json.Null).as_list() ?? []).map(|x| r_key_schema_element(x)),
-        projection: aws.at(v, "Projection").map(|x| r_projection(x)),
+        key_schema: ((aws.at(v, "KeySchema") ?? json.Null).as_list() ?? []).map(r_key_schema_element),
+        projection: aws.at(v, "Projection").map(r_projection),
         index_status: aws.at(v, "IndexStatus").map(|x| x.as_str() ?? ""),
         backfilling: aws.at(v, "Backfilling").map(|x| x.as_bool() ?? false),
-        provisioned_throughput: aws.at(v, "ProvisionedThroughput").map(|x| r_provisioned_throughput_description(x)),
+        provisioned_throughput: aws.at(v, "ProvisionedThroughput").map(r_provisioned_throughput_description),
         index_size_bytes: aws.at(v, "IndexSizeBytes").map(|x| x.as_int() ?? 0),
         item_count: aws.at(v, "ItemCount").map(|x| x.as_int() ?? 0),
         index_arn: aws.at(v, "IndexArn").map(|x| x.as_str() ?? ""),
-        on_demand_throughput: aws.at(v, "OnDemandThroughput").map(|x| r_on_demand_throughput(x)),
-        warm_throughput: aws.at(v, "WarmThroughput").map(|x| r_global_secondary_index_warm_throughput_description(x)),
+        on_demand_throughput: aws.at(v, "OnDemandThroughput").map(r_on_demand_throughput),
+        warm_throughput: aws.at(v, "WarmThroughput").map(r_global_secondary_index_warm_throughput_description),
     }
 }
 
 fn r_global_secondary_index_info(v: json.Value) -> GlobalSecondaryIndexInfo {
     GlobalSecondaryIndexInfo {
         index_name: aws.at(v, "IndexName").map(|x| x.as_str() ?? ""),
-        key_schema: ((aws.at(v, "KeySchema") ?? json.Null).as_list() ?? []).map(|x| r_key_schema_element(x)),
-        projection: aws.at(v, "Projection").map(|x| r_projection(x)),
-        provisioned_throughput: aws.at(v, "ProvisionedThroughput").map(|x| r_provisioned_throughput(x)),
-        on_demand_throughput: aws.at(v, "OnDemandThroughput").map(|x| r_on_demand_throughput(x)),
+        key_schema: ((aws.at(v, "KeySchema") ?? json.Null).as_list() ?? []).map(r_key_schema_element),
+        projection: aws.at(v, "Projection").map(r_projection),
+        provisioned_throughput: aws.at(v, "ProvisionedThroughput").map(r_provisioned_throughput),
+        on_demand_throughput: aws.at(v, "OnDemandThroughput").map(r_on_demand_throughput),
     }
 }
 
@@ -4552,15 +4552,15 @@ fn r_global_secondary_index_warm_throughput_description(v: json.Value) -> Global
 fn r_global_table(v: json.Value) -> GlobalTable {
     GlobalTable {
         global_table_name: aws.at(v, "GlobalTableName").map(|x| x.as_str() ?? ""),
-        replication_group: ((aws.at(v, "ReplicationGroup") ?? json.Null).as_list() ?? []).map(|x| r_replica(x)),
+        replication_group: ((aws.at(v, "ReplicationGroup") ?? json.Null).as_list() ?? []).map(r_replica),
     }
 }
 
 fn r_global_table_description(v: json.Value) -> GlobalTableDescription {
     GlobalTableDescription {
-        replication_group: ((aws.at(v, "ReplicationGroup") ?? json.Null).as_list() ?? []).map(|x| r_replica_description(x)),
+        replication_group: ((aws.at(v, "ReplicationGroup") ?? json.Null).as_list() ?? []).map(r_replica_description),
         global_table_arn: aws.at(v, "GlobalTableArn").map(|x| x.as_str() ?? ""),
-        creation_date_time: aws.at(v, "CreationDateTime").map(|x| aws.when(x)),
+        creation_date_time: aws.at(v, "CreationDateTime").map(aws.when),
         global_table_status: aws.at(v, "GlobalTableStatus").map(|x| x.as_str() ?? ""),
         global_table_name: aws.at(v, "GlobalTableName").map(|x| x.as_str() ?? ""),
     }
@@ -4578,11 +4578,11 @@ fn r_import_summary(v: json.Value) -> ImportSummary {
         import_arn: aws.at(v, "ImportArn").map(|x| x.as_str() ?? ""),
         import_status: aws.at(v, "ImportStatus").map(|x| x.as_str() ?? ""),
         table_arn: aws.at(v, "TableArn").map(|x| x.as_str() ?? ""),
-        s3_bucket_source: aws.at(v, "S3BucketSource").map(|x| r_s3_bucket_source(x)),
+        s3_bucket_source: aws.at(v, "S3BucketSource").map(r_s3_bucket_source),
         cloud_watch_log_group_arn: aws.at(v, "CloudWatchLogGroupArn").map(|x| x.as_str() ?? ""),
         input_format: aws.at(v, "InputFormat").map(|x| x.as_str() ?? ""),
-        start_time: aws.at(v, "StartTime").map(|x| aws.when(x)),
-        end_time: aws.at(v, "EndTime").map(|x| aws.when(x)),
+        start_time: aws.at(v, "StartTime").map(aws.when),
+        end_time: aws.at(v, "EndTime").map(aws.when),
     }
 }
 
@@ -4593,15 +4593,15 @@ fn r_import_table_description(v: json.Value) -> ImportTableDescription {
         table_arn: aws.at(v, "TableArn").map(|x| x.as_str() ?? ""),
         table_id: aws.at(v, "TableId").map(|x| x.as_str() ?? ""),
         client_token: aws.at(v, "ClientToken").map(|x| x.as_str() ?? ""),
-        s3_bucket_source: aws.at(v, "S3BucketSource").map(|x| r_s3_bucket_source(x)),
+        s3_bucket_source: aws.at(v, "S3BucketSource").map(r_s3_bucket_source),
         error_count: aws.at(v, "ErrorCount").map(|x| x.as_int() ?? 0),
         cloud_watch_log_group_arn: aws.at(v, "CloudWatchLogGroupArn").map(|x| x.as_str() ?? ""),
         input_format: aws.at(v, "InputFormat").map(|x| x.as_str() ?? ""),
-        input_format_options: aws.at(v, "InputFormatOptions").map(|x| r_input_format_options(x)),
+        input_format_options: aws.at(v, "InputFormatOptions").map(r_input_format_options),
         input_compression_type: aws.at(v, "InputCompressionType").map(|x| x.as_str() ?? ""),
-        table_creation_parameters: aws.at(v, "TableCreationParameters").map(|x| r_table_creation_parameters(x)),
-        start_time: aws.at(v, "StartTime").map(|x| aws.when(x)),
-        end_time: aws.at(v, "EndTime").map(|x| aws.when(x)),
+        table_creation_parameters: aws.at(v, "TableCreationParameters").map(r_table_creation_parameters),
+        start_time: aws.at(v, "StartTime").map(aws.when),
+        end_time: aws.at(v, "EndTime").map(aws.when),
         processed_size_bytes: aws.at(v, "ProcessedSizeBytes").map(|x| x.as_int() ?? 0),
         processed_item_count: aws.at(v, "ProcessedItemCount").map(|x| x.as_int() ?? 0),
         imported_item_count: aws.at(v, "ImportedItemCount").map(|x| x.as_int() ?? 0),
@@ -4612,15 +4612,15 @@ fn r_import_table_description(v: json.Value) -> ImportTableDescription {
 
 fn r_incremental_export_specification(v: json.Value) -> IncrementalExportSpecification {
     IncrementalExportSpecification {
-        export_from_time: aws.at(v, "ExportFromTime").map(|x| aws.when(x)),
-        export_to_time: aws.at(v, "ExportToTime").map(|x| aws.when(x)),
+        export_from_time: aws.at(v, "ExportFromTime").map(aws.when),
+        export_to_time: aws.at(v, "ExportToTime").map(aws.when),
         export_view_type: aws.at(v, "ExportViewType").map(|x| x.as_str() ?? ""),
     }
 }
 
 fn r_input_format_options(v: json.Value) -> InputFormatOptions {
     InputFormatOptions {
-        csv: aws.at(v, "Csv").map(|x| r_csv_options(x)),
+        csv: aws.at(v, "Csv").map(r_csv_options),
     }
 }
 
@@ -4666,8 +4666,8 @@ fn r_kinesis_data_stream_destination(v: json.Value) -> KinesisDataStreamDestinat
 fn r_local_secondary_index_description(v: json.Value) -> LocalSecondaryIndexDescription {
     LocalSecondaryIndexDescription {
         index_name: aws.at(v, "IndexName").map(|x| x.as_str() ?? ""),
-        key_schema: ((aws.at(v, "KeySchema") ?? json.Null).as_list() ?? []).map(|x| r_key_schema_element(x)),
-        projection: aws.at(v, "Projection").map(|x| r_projection(x)),
+        key_schema: ((aws.at(v, "KeySchema") ?? json.Null).as_list() ?? []).map(r_key_schema_element),
+        projection: aws.at(v, "Projection").map(r_projection),
         index_size_bytes: aws.at(v, "IndexSizeBytes").map(|x| x.as_int() ?? 0),
         item_count: aws.at(v, "ItemCount").map(|x| x.as_int() ?? 0),
         index_arn: aws.at(v, "IndexArn").map(|x| x.as_str() ?? ""),
@@ -4677,8 +4677,8 @@ fn r_local_secondary_index_description(v: json.Value) -> LocalSecondaryIndexDesc
 fn r_local_secondary_index_info(v: json.Value) -> LocalSecondaryIndexInfo {
     LocalSecondaryIndexInfo {
         index_name: aws.at(v, "IndexName").map(|x| x.as_str() ?? ""),
-        key_schema: ((aws.at(v, "KeySchema") ?? json.Null).as_list() ?? []).map(|x| r_key_schema_element(x)),
-        projection: aws.at(v, "Projection").map(|x| r_projection(x)),
+        key_schema: ((aws.at(v, "KeySchema") ?? json.Null).as_list() ?? []).map(r_key_schema_element),
+        projection: aws.at(v, "Projection").map(r_projection),
     }
 }
 
@@ -4699,8 +4699,8 @@ fn r_point_in_time_recovery_description(v: json.Value) -> PointInTimeRecoveryDes
     PointInTimeRecoveryDescription {
         point_in_time_recovery_status: aws.at(v, "PointInTimeRecoveryStatus").map(|x| x.as_str() ?? ""),
         recovery_period_in_days: aws.at(v, "RecoveryPeriodInDays").map(|x| x.as_int() ?? 0),
-        earliest_restorable_date_time: aws.at(v, "EarliestRestorableDateTime").map(|x| aws.when(x)),
-        latest_restorable_date_time: aws.at(v, "LatestRestorableDateTime").map(|x| aws.when(x)),
+        earliest_restorable_date_time: aws.at(v, "EarliestRestorableDateTime").map(aws.when),
+        latest_restorable_date_time: aws.at(v, "LatestRestorableDateTime").map(aws.when),
     }
 }
 
@@ -4720,8 +4720,8 @@ fn r_provisioned_throughput(v: json.Value) -> ProvisionedThroughput {
 
 fn r_provisioned_throughput_description(v: json.Value) -> ProvisionedThroughputDescription {
     ProvisionedThroughputDescription {
-        last_increase_date_time: aws.at(v, "LastIncreaseDateTime").map(|x| aws.when(x)),
-        last_decrease_date_time: aws.at(v, "LastDecreaseDateTime").map(|x| aws.when(x)),
+        last_increase_date_time: aws.at(v, "LastIncreaseDateTime").map(aws.when),
+        last_decrease_date_time: aws.at(v, "LastDecreaseDateTime").map(aws.when),
         number_of_decreases_today: aws.at(v, "NumberOfDecreasesToday").map(|x| x.as_int() ?? 0),
         read_capacity_units: aws.at(v, "ReadCapacityUnits").map(|x| x.as_int() ?? 0),
         write_capacity_units: aws.at(v, "WriteCapacityUnits").map(|x| x.as_int() ?? 0),
@@ -4749,9 +4749,9 @@ fn r_replica(v: json.Value) -> Replica {
 fn r_replica_auto_scaling_description(v: json.Value) -> ReplicaAutoScalingDescription {
     ReplicaAutoScalingDescription {
         region_name: aws.at(v, "RegionName").map(|x| x.as_str() ?? ""),
-        global_secondary_indexes: ((aws.at(v, "GlobalSecondaryIndexes") ?? json.Null).as_list() ?? []).map(|x| r_replica_global_secondary_index_auto_scaling_description(x)),
-        replica_provisioned_read_capacity_auto_scaling_settings: aws.at(v, "ReplicaProvisionedReadCapacityAutoScalingSettings").map(|x| r_auto_scaling_settings_description(x)),
-        replica_provisioned_write_capacity_auto_scaling_settings: aws.at(v, "ReplicaProvisionedWriteCapacityAutoScalingSettings").map(|x| r_auto_scaling_settings_description(x)),
+        global_secondary_indexes: ((aws.at(v, "GlobalSecondaryIndexes") ?? json.Null).as_list() ?? []).map(r_replica_global_secondary_index_auto_scaling_description),
+        replica_provisioned_read_capacity_auto_scaling_settings: aws.at(v, "ReplicaProvisionedReadCapacityAutoScalingSettings").map(r_auto_scaling_settings_description),
+        replica_provisioned_write_capacity_auto_scaling_settings: aws.at(v, "ReplicaProvisionedWriteCapacityAutoScalingSettings").map(r_auto_scaling_settings_description),
         replica_status: aws.at(v, "ReplicaStatus").map(|x| x.as_str() ?? ""),
     }
 }
@@ -4764,12 +4764,12 @@ fn r_replica_description(v: json.Value) -> ReplicaDescription {
         replica_status_description: aws.at(v, "ReplicaStatusDescription").map(|x| x.as_str() ?? ""),
         replica_status_percent_progress: aws.at(v, "ReplicaStatusPercentProgress").map(|x| x.as_str() ?? ""),
         kms_master_key_id: aws.at(v, "KMSMasterKeyId").map(|x| x.as_str() ?? ""),
-        provisioned_throughput_override: aws.at(v, "ProvisionedThroughputOverride").map(|x| r_provisioned_throughput_override(x)),
-        on_demand_throughput_override: aws.at(v, "OnDemandThroughputOverride").map(|x| r_on_demand_throughput_override(x)),
-        warm_throughput: aws.at(v, "WarmThroughput").map(|x| r_table_warm_throughput_description(x)),
-        global_secondary_indexes: ((aws.at(v, "GlobalSecondaryIndexes") ?? json.Null).as_list() ?? []).map(|x| r_replica_global_secondary_index_description(x)),
-        replica_inaccessible_date_time: aws.at(v, "ReplicaInaccessibleDateTime").map(|x| aws.when(x)),
-        replica_table_class_summary: aws.at(v, "ReplicaTableClassSummary").map(|x| r_table_class_summary(x)),
+        provisioned_throughput_override: aws.at(v, "ProvisionedThroughputOverride").map(r_provisioned_throughput_override),
+        on_demand_throughput_override: aws.at(v, "OnDemandThroughputOverride").map(r_on_demand_throughput_override),
+        warm_throughput: aws.at(v, "WarmThroughput").map(r_table_warm_throughput_description),
+        global_secondary_indexes: ((aws.at(v, "GlobalSecondaryIndexes") ?? json.Null).as_list() ?? []).map(r_replica_global_secondary_index_description),
+        replica_inaccessible_date_time: aws.at(v, "ReplicaInaccessibleDateTime").map(aws.when),
+        replica_table_class_summary: aws.at(v, "ReplicaTableClassSummary").map(r_table_class_summary),
         global_table_settings_replication_mode: aws.at(v, "GlobalTableSettingsReplicationMode").map(|x| x.as_str() ?? ""),
     }
 }
@@ -4778,17 +4778,17 @@ fn r_replica_global_secondary_index_auto_scaling_description(v: json.Value) -> R
     ReplicaGlobalSecondaryIndexAutoScalingDescription {
         index_name: aws.at(v, "IndexName").map(|x| x.as_str() ?? ""),
         index_status: aws.at(v, "IndexStatus").map(|x| x.as_str() ?? ""),
-        provisioned_read_capacity_auto_scaling_settings: aws.at(v, "ProvisionedReadCapacityAutoScalingSettings").map(|x| r_auto_scaling_settings_description(x)),
-        provisioned_write_capacity_auto_scaling_settings: aws.at(v, "ProvisionedWriteCapacityAutoScalingSettings").map(|x| r_auto_scaling_settings_description(x)),
+        provisioned_read_capacity_auto_scaling_settings: aws.at(v, "ProvisionedReadCapacityAutoScalingSettings").map(r_auto_scaling_settings_description),
+        provisioned_write_capacity_auto_scaling_settings: aws.at(v, "ProvisionedWriteCapacityAutoScalingSettings").map(r_auto_scaling_settings_description),
     }
 }
 
 fn r_replica_global_secondary_index_description(v: json.Value) -> ReplicaGlobalSecondaryIndexDescription {
     ReplicaGlobalSecondaryIndexDescription {
         index_name: aws.at(v, "IndexName").map(|x| x.as_str() ?? ""),
-        provisioned_throughput_override: aws.at(v, "ProvisionedThroughputOverride").map(|x| r_provisioned_throughput_override(x)),
-        on_demand_throughput_override: aws.at(v, "OnDemandThroughputOverride").map(|x| r_on_demand_throughput_override(x)),
-        warm_throughput: aws.at(v, "WarmThroughput").map(|x| r_global_secondary_index_warm_throughput_description(x)),
+        provisioned_throughput_override: aws.at(v, "ProvisionedThroughputOverride").map(r_provisioned_throughput_override),
+        on_demand_throughput_override: aws.at(v, "OnDemandThroughputOverride").map(r_on_demand_throughput_override),
+        warm_throughput: aws.at(v, "WarmThroughput").map(r_global_secondary_index_warm_throughput_description),
     }
 }
 
@@ -4797,9 +4797,9 @@ fn r_replica_global_secondary_index_settings_description(v: json.Value) -> Repli
         index_name: (aws.at(v, "IndexName") ?? json.Null).as_str() ?? "",
         index_status: aws.at(v, "IndexStatus").map(|x| x.as_str() ?? ""),
         provisioned_read_capacity_units: aws.at(v, "ProvisionedReadCapacityUnits").map(|x| x.as_int() ?? 0),
-        provisioned_read_capacity_auto_scaling_settings: aws.at(v, "ProvisionedReadCapacityAutoScalingSettings").map(|x| r_auto_scaling_settings_description(x)),
+        provisioned_read_capacity_auto_scaling_settings: aws.at(v, "ProvisionedReadCapacityAutoScalingSettings").map(r_auto_scaling_settings_description),
         provisioned_write_capacity_units: aws.at(v, "ProvisionedWriteCapacityUnits").map(|x| x.as_int() ?? 0),
-        provisioned_write_capacity_auto_scaling_settings: aws.at(v, "ProvisionedWriteCapacityAutoScalingSettings").map(|x| r_auto_scaling_settings_description(x)),
+        provisioned_write_capacity_auto_scaling_settings: aws.at(v, "ProvisionedWriteCapacityAutoScalingSettings").map(r_auto_scaling_settings_description),
     }
 }
 
@@ -4807,13 +4807,13 @@ fn r_replica_settings_description(v: json.Value) -> ReplicaSettingsDescription {
     ReplicaSettingsDescription {
         region_name: (aws.at(v, "RegionName") ?? json.Null).as_str() ?? "",
         replica_status: aws.at(v, "ReplicaStatus").map(|x| x.as_str() ?? ""),
-        replica_billing_mode_summary: aws.at(v, "ReplicaBillingModeSummary").map(|x| r_billing_mode_summary(x)),
+        replica_billing_mode_summary: aws.at(v, "ReplicaBillingModeSummary").map(r_billing_mode_summary),
         replica_provisioned_read_capacity_units: aws.at(v, "ReplicaProvisionedReadCapacityUnits").map(|x| x.as_int() ?? 0),
-        replica_provisioned_read_capacity_auto_scaling_settings: aws.at(v, "ReplicaProvisionedReadCapacityAutoScalingSettings").map(|x| r_auto_scaling_settings_description(x)),
+        replica_provisioned_read_capacity_auto_scaling_settings: aws.at(v, "ReplicaProvisionedReadCapacityAutoScalingSettings").map(r_auto_scaling_settings_description),
         replica_provisioned_write_capacity_units: aws.at(v, "ReplicaProvisionedWriteCapacityUnits").map(|x| x.as_int() ?? 0),
-        replica_provisioned_write_capacity_auto_scaling_settings: aws.at(v, "ReplicaProvisionedWriteCapacityAutoScalingSettings").map(|x| r_auto_scaling_settings_description(x)),
-        replica_global_secondary_index_settings: ((aws.at(v, "ReplicaGlobalSecondaryIndexSettings") ?? json.Null).as_list() ?? []).map(|x| r_replica_global_secondary_index_settings_description(x)),
-        replica_table_class_summary: aws.at(v, "ReplicaTableClassSummary").map(|x| r_table_class_summary(x)),
+        replica_provisioned_write_capacity_auto_scaling_settings: aws.at(v, "ReplicaProvisionedWriteCapacityAutoScalingSettings").map(r_auto_scaling_settings_description),
+        replica_global_secondary_index_settings: ((aws.at(v, "ReplicaGlobalSecondaryIndexSettings") ?? json.Null).as_list() ?? []).map(r_replica_global_secondary_index_settings_description),
+        replica_table_class_summary: aws.at(v, "ReplicaTableClassSummary").map(r_table_class_summary),
     }
 }
 
@@ -4839,7 +4839,7 @@ fn r_sse_description(v: json.Value) -> SSEDescription {
         status: aws.at(v, "Status").map(|x| x.as_str() ?? ""),
         sse_type: aws.at(v, "SSEType").map(|x| x.as_str() ?? ""),
         kms_master_key_arn: aws.at(v, "KMSMasterKeyArn").map(|x| x.as_str() ?? ""),
-        inaccessible_encryption_date_time: aws.at(v, "InaccessibleEncryptionDateTime").map(|x| aws.when(x)),
+        inaccessible_encryption_date_time: aws.at(v, "InaccessibleEncryptionDateTime").map(aws.when),
     }
 }
 
@@ -4871,10 +4871,10 @@ fn r_source_table_details(v: json.Value) -> SourceTableDetails {
         table_id: (aws.at(v, "TableId") ?? json.Null).as_str() ?? "",
         table_arn: aws.at(v, "TableArn").map(|x| x.as_str() ?? ""),
         table_size_bytes: aws.at(v, "TableSizeBytes").map(|x| x.as_int() ?? 0),
-        key_schema: ((aws.at(v, "KeySchema") ?? json.Null).as_list() ?? []).map(|x| r_key_schema_element(x)),
+        key_schema: ((aws.at(v, "KeySchema") ?? json.Null).as_list() ?? []).map(r_key_schema_element),
         table_creation_date_time: aws.when(aws.at(v, "TableCreationDateTime") ?? json.Null),
         provisioned_throughput: r_provisioned_throughput(aws.at(v, "ProvisionedThroughput") ?? json.Null),
-        on_demand_throughput: aws.at(v, "OnDemandThroughput").map(|x| r_on_demand_throughput(x)),
+        on_demand_throughput: aws.at(v, "OnDemandThroughput").map(r_on_demand_throughput),
         item_count: aws.at(v, "ItemCount").map(|x| x.as_int() ?? 0),
         billing_mode: aws.at(v, "BillingMode").map(|x| x.as_str() ?? ""),
     }
@@ -4882,12 +4882,12 @@ fn r_source_table_details(v: json.Value) -> SourceTableDetails {
 
 fn r_source_table_feature_details(v: json.Value) -> SourceTableFeatureDetails {
     SourceTableFeatureDetails {
-        local_secondary_indexes: ((aws.at(v, "LocalSecondaryIndexes") ?? json.Null).as_list() ?? []).map(|x| r_local_secondary_index_info(x)),
-        global_secondary_indexes: ((aws.at(v, "GlobalSecondaryIndexes") ?? json.Null).as_list() ?? []).map(|x| r_global_secondary_index_info(x)),
-        stream_description: aws.at(v, "StreamDescription").map(|x| r_stream_specification(x)),
-        time_to_live_description: aws.at(v, "TimeToLiveDescription").map(|x| r_time_to_live_description(x)),
-        sse_description: aws.at(v, "SSEDescription").map(|x| r_sse_description(x)),
-        vector_indexes: ((aws.at(v, "VectorIndexes") ?? json.Null).as_list() ?? []).map(|x| r_vector_index_info(x)),
+        local_secondary_indexes: ((aws.at(v, "LocalSecondaryIndexes") ?? json.Null).as_list() ?? []).map(r_local_secondary_index_info),
+        global_secondary_indexes: ((aws.at(v, "GlobalSecondaryIndexes") ?? json.Null).as_list() ?? []).map(r_global_secondary_index_info),
+        stream_description: aws.at(v, "StreamDescription").map(r_stream_specification),
+        time_to_live_description: aws.at(v, "TimeToLiveDescription").map(r_time_to_live_description),
+        sse_description: aws.at(v, "SSEDescription").map(r_sse_description),
+        vector_indexes: ((aws.at(v, "VectorIndexes") ?? json.Null).as_list() ?? []).map(r_vector_index_info),
     }
 }
 
@@ -4902,62 +4902,62 @@ fn r_table_auto_scaling_description(v: json.Value) -> TableAutoScalingDescriptio
     TableAutoScalingDescription {
         table_name: aws.at(v, "TableName").map(|x| x.as_str() ?? ""),
         table_status: aws.at(v, "TableStatus").map(|x| x.as_str() ?? ""),
-        replicas: ((aws.at(v, "Replicas") ?? json.Null).as_list() ?? []).map(|x| r_replica_auto_scaling_description(x)),
+        replicas: ((aws.at(v, "Replicas") ?? json.Null).as_list() ?? []).map(r_replica_auto_scaling_description),
     }
 }
 
 fn r_table_class_summary(v: json.Value) -> TableClassSummary {
     TableClassSummary {
         table_class: aws.at(v, "TableClass").map(|x| x.as_str() ?? ""),
-        last_update_date_time: aws.at(v, "LastUpdateDateTime").map(|x| aws.when(x)),
+        last_update_date_time: aws.at(v, "LastUpdateDateTime").map(aws.when),
     }
 }
 
 fn r_table_creation_parameters(v: json.Value) -> TableCreationParameters {
     TableCreationParameters {
         table_name: (aws.at(v, "TableName") ?? json.Null).as_str() ?? "",
-        attribute_definitions: ((aws.at(v, "AttributeDefinitions") ?? json.Null).as_list() ?? []).map(|x| r_attribute_definition(x)),
-        key_schema: ((aws.at(v, "KeySchema") ?? json.Null).as_list() ?? []).map(|x| r_key_schema_element(x)),
+        attribute_definitions: ((aws.at(v, "AttributeDefinitions") ?? json.Null).as_list() ?? []).map(r_attribute_definition),
+        key_schema: ((aws.at(v, "KeySchema") ?? json.Null).as_list() ?? []).map(r_key_schema_element),
         billing_mode: aws.at(v, "BillingMode").map(|x| x.as_str() ?? ""),
-        provisioned_throughput: aws.at(v, "ProvisionedThroughput").map(|x| r_provisioned_throughput(x)),
-        on_demand_throughput: aws.at(v, "OnDemandThroughput").map(|x| r_on_demand_throughput(x)),
-        sse_specification: aws.at(v, "SSESpecification").map(|x| r_sse_specification(x)),
-        global_secondary_indexes: ((aws.at(v, "GlobalSecondaryIndexes") ?? json.Null).as_list() ?? []).map(|x| r_global_secondary_index(x)),
-        vector_indexes: ((aws.at(v, "VectorIndexes") ?? json.Null).as_list() ?? []).map(|x| r_vector_index(x)),
+        provisioned_throughput: aws.at(v, "ProvisionedThroughput").map(r_provisioned_throughput),
+        on_demand_throughput: aws.at(v, "OnDemandThroughput").map(r_on_demand_throughput),
+        sse_specification: aws.at(v, "SSESpecification").map(r_sse_specification),
+        global_secondary_indexes: ((aws.at(v, "GlobalSecondaryIndexes") ?? json.Null).as_list() ?? []).map(r_global_secondary_index),
+        vector_indexes: ((aws.at(v, "VectorIndexes") ?? json.Null).as_list() ?? []).map(r_vector_index),
     }
 }
 
 fn r_table_description(v: json.Value) -> TableDescription {
     TableDescription {
-        attribute_definitions: ((aws.at(v, "AttributeDefinitions") ?? json.Null).as_list() ?? []).map(|x| r_attribute_definition(x)),
+        attribute_definitions: ((aws.at(v, "AttributeDefinitions") ?? json.Null).as_list() ?? []).map(r_attribute_definition),
         table_name: aws.at(v, "TableName").map(|x| x.as_str() ?? ""),
-        key_schema: ((aws.at(v, "KeySchema") ?? json.Null).as_list() ?? []).map(|x| r_key_schema_element(x)),
+        key_schema: ((aws.at(v, "KeySchema") ?? json.Null).as_list() ?? []).map(r_key_schema_element),
         table_status: aws.at(v, "TableStatus").map(|x| x.as_str() ?? ""),
-        creation_date_time: aws.at(v, "CreationDateTime").map(|x| aws.when(x)),
-        provisioned_throughput: aws.at(v, "ProvisionedThroughput").map(|x| r_provisioned_throughput_description(x)),
+        creation_date_time: aws.at(v, "CreationDateTime").map(aws.when),
+        provisioned_throughput: aws.at(v, "ProvisionedThroughput").map(r_provisioned_throughput_description),
         table_size_bytes: aws.at(v, "TableSizeBytes").map(|x| x.as_int() ?? 0),
         item_count: aws.at(v, "ItemCount").map(|x| x.as_int() ?? 0),
         table_arn: aws.at(v, "TableArn").map(|x| x.as_str() ?? ""),
         table_id: aws.at(v, "TableId").map(|x| x.as_str() ?? ""),
-        billing_mode_summary: aws.at(v, "BillingModeSummary").map(|x| r_billing_mode_summary(x)),
-        local_secondary_indexes: ((aws.at(v, "LocalSecondaryIndexes") ?? json.Null).as_list() ?? []).map(|x| r_local_secondary_index_description(x)),
-        global_secondary_indexes: ((aws.at(v, "GlobalSecondaryIndexes") ?? json.Null).as_list() ?? []).map(|x| r_global_secondary_index_description(x)),
-        stream_specification: aws.at(v, "StreamSpecification").map(|x| r_stream_specification(x)),
+        billing_mode_summary: aws.at(v, "BillingModeSummary").map(r_billing_mode_summary),
+        local_secondary_indexes: ((aws.at(v, "LocalSecondaryIndexes") ?? json.Null).as_list() ?? []).map(r_local_secondary_index_description),
+        global_secondary_indexes: ((aws.at(v, "GlobalSecondaryIndexes") ?? json.Null).as_list() ?? []).map(r_global_secondary_index_description),
+        stream_specification: aws.at(v, "StreamSpecification").map(r_stream_specification),
         latest_stream_label: aws.at(v, "LatestStreamLabel").map(|x| x.as_str() ?? ""),
         latest_stream_arn: aws.at(v, "LatestStreamArn").map(|x| x.as_str() ?? ""),
         global_table_version: aws.at(v, "GlobalTableVersion").map(|x| x.as_str() ?? ""),
-        replicas: ((aws.at(v, "Replicas") ?? json.Null).as_list() ?? []).map(|x| r_replica_description(x)),
-        global_table_witnesses: ((aws.at(v, "GlobalTableWitnesses") ?? json.Null).as_list() ?? []).map(|x| r_global_table_witness_description(x)),
+        replicas: ((aws.at(v, "Replicas") ?? json.Null).as_list() ?? []).map(r_replica_description),
+        global_table_witnesses: ((aws.at(v, "GlobalTableWitnesses") ?? json.Null).as_list() ?? []).map(r_global_table_witness_description),
         global_table_settings_replication_mode: aws.at(v, "GlobalTableSettingsReplicationMode").map(|x| x.as_str() ?? ""),
-        restore_summary: aws.at(v, "RestoreSummary").map(|x| r_restore_summary(x)),
-        sse_description: aws.at(v, "SSEDescription").map(|x| r_sse_description(x)),
-        archival_summary: aws.at(v, "ArchivalSummary").map(|x| r_archival_summary(x)),
-        table_class_summary: aws.at(v, "TableClassSummary").map(|x| r_table_class_summary(x)),
+        restore_summary: aws.at(v, "RestoreSummary").map(r_restore_summary),
+        sse_description: aws.at(v, "SSEDescription").map(r_sse_description),
+        archival_summary: aws.at(v, "ArchivalSummary").map(r_archival_summary),
+        table_class_summary: aws.at(v, "TableClassSummary").map(r_table_class_summary),
         deletion_protection_enabled: aws.at(v, "DeletionProtectionEnabled").map(|x| x.as_bool() ?? false),
-        on_demand_throughput: aws.at(v, "OnDemandThroughput").map(|x| r_on_demand_throughput(x)),
-        warm_throughput: aws.at(v, "WarmThroughput").map(|x| r_table_warm_throughput_description(x)),
+        on_demand_throughput: aws.at(v, "OnDemandThroughput").map(r_on_demand_throughput),
+        warm_throughput: aws.at(v, "WarmThroughput").map(r_table_warm_throughput_description),
         multi_region_consistency: aws.at(v, "MultiRegionConsistency").map(|x| x.as_str() ?? ""),
-        vector_indexes: ((aws.at(v, "VectorIndexes") ?? json.Null).as_list() ?? []).map(|x| r_vector_index_description(x)),
+        vector_indexes: ((aws.at(v, "VectorIndexes") ?? json.Null).as_list() ?? []).map(r_vector_index_description),
     }
 }
 
@@ -5013,7 +5013,7 @@ fn r_vector_index(v: json.Value) -> VectorIndex {
     VectorIndex {
         index_name: (aws.at(v, "IndexName") ?? json.Null).as_str() ?? "",
         vector_attribute: r_vector_attribute_definition(aws.at(v, "VectorAttribute") ?? json.Null),
-        search_schema: ((aws.at(v, "SearchSchema") ?? json.Null).as_list() ?? []).map(|x| r_search_schema_element(x)),
+        search_schema: ((aws.at(v, "SearchSchema") ?? json.Null).as_list() ?? []).map(r_search_schema_element),
         projection: r_projection(aws.at(v, "Projection") ?? json.Null),
         dimensions: (aws.at(v, "Dimensions") ?? json.Null).as_int() ?? 0,
         distance_function: (aws.at(v, "DistanceFunction") ?? json.Null).as_str() ?? "",
@@ -5023,9 +5023,9 @@ fn r_vector_index(v: json.Value) -> VectorIndex {
 fn r_vector_index_description(v: json.Value) -> VectorIndexDescription {
     VectorIndexDescription {
         index_name: aws.at(v, "IndexName").map(|x| x.as_str() ?? ""),
-        search_schema: ((aws.at(v, "SearchSchema") ?? json.Null).as_list() ?? []).map(|x| r_search_schema_element(x)),
-        projection: aws.at(v, "Projection").map(|x| r_projection(x)),
-        vector_attribute: aws.at(v, "VectorAttribute").map(|x| r_vector_attribute_definition(x)),
+        search_schema: ((aws.at(v, "SearchSchema") ?? json.Null).as_list() ?? []).map(r_search_schema_element),
+        projection: aws.at(v, "Projection").map(r_projection),
+        vector_attribute: aws.at(v, "VectorAttribute").map(r_vector_attribute_definition),
         dimensions: aws.at(v, "Dimensions").map(|x| x.as_int() ?? 0),
         distance_function: aws.at(v, "DistanceFunction").map(|x| x.as_str() ?? ""),
         index_status: aws.at(v, "IndexStatus").map(|x| x.as_str() ?? ""),
@@ -5039,9 +5039,9 @@ fn r_vector_index_description(v: json.Value) -> VectorIndexDescription {
 fn r_vector_index_info(v: json.Value) -> VectorIndexInfo {
     VectorIndexInfo {
         index_name: aws.at(v, "IndexName").map(|x| x.as_str() ?? ""),
-        vector_attribute: aws.at(v, "VectorAttribute").map(|x| r_vector_attribute_definition(x)),
-        search_schema: ((aws.at(v, "SearchSchema") ?? json.Null).as_list() ?? []).map(|x| r_search_schema_element(x)),
-        projection: aws.at(v, "Projection").map(|x| r_projection(x)),
+        vector_attribute: aws.at(v, "VectorAttribute").map(r_vector_attribute_definition),
+        search_schema: ((aws.at(v, "SearchSchema") ?? json.Null).as_list() ?? []).map(r_search_schema_element),
+        projection: aws.at(v, "Projection").map(r_projection),
         dimensions: aws.at(v, "Dimensions").map(|x| x.as_int() ?? 0),
         distance_function: aws.at(v, "DistanceFunction").map(|x| x.as_str() ?? ""),
     }
@@ -5056,7 +5056,7 @@ fn r_warm_throughput(v: json.Value) -> WarmThroughput {
 
 fn r_write_request(v: json.Value) -> WriteRequest {
     WriteRequest {
-        put_request: aws.at(v, "PutRequest").map(|x| r_put_request(x)),
-        delete_request: aws.at(v, "DeleteRequest").map(|x| r_delete_request(x)),
+        put_request: aws.at(v, "PutRequest").map(r_put_request),
+        delete_request: aws.at(v, "DeleteRequest").map(r_delete_request),
     }
 }

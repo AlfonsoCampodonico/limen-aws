@@ -33,15 +33,15 @@ pub fn batch_get_metric_data(c: aws.Client, queries: List[BatchGetMetricDataQuer
     let r = c.send(call_batch_get_metric_data(queries))?
     let v = aws.read_json(r, "ses BatchGetMetricData")?
     Ok(BatchGetMetricDataResponse {
-        results: ((aws.at(v, "Results") ?? json.Null).as_list() ?? []).map(|x| r_metric_data_result(x)),
-        errors: ((aws.at(v, "Errors") ?? json.Null).as_list() ?? []).map(|x| r_metric_data_error(x)),
+        results: ((aws.at(v, "Results") ?? json.Null).as_list() ?? []).map(r_metric_data_result),
+        errors: ((aws.at(v, "Errors") ?? json.Null).as_list() ?? []).map(r_metric_data_error),
     })
 }
 
 fn call_batch_get_metric_data(queries: List[BatchGetMetricDataQuery]) -> aws.Call {
     let q: List[(Str, Str)] = []
     let mut o: List[json.Field] = []
-    o.push(json.field("Queries", json.Arr(queries.map(|x| w_batch_get_metric_data_query(x)))))
+    o.push(json.field("Queries", json.Arr(queries.map(w_batch_get_metric_data_query))))
     let body = json.stringify(json.Obj(o)).to_bytes()
     let h: List[(Str, Str)] = [("content-type", "application/json")]
     { aws.call("ses", "email", "BatchGetMetricData", "POST", "/" + "v2" + "/" + "email" + "/" + "metrics" + "/" + "batch") with query: q, headers: h, body }
@@ -88,7 +88,7 @@ fn call_create_configuration_set(configuration_set_name: Str, tracking_options: 
         o.push(json.field("SendingOptions", w_sending_options(x)))
     }
     if !tags.is_empty() {
-        o.push(json.field("Tags", json.Arr(tags.map(|x| w_tag(x)))))
+        o.push(json.field("Tags", json.Arr(tags.map(w_tag))))
     }
     if let Some(x) = suppression_options {
         o.push(json.field("SuppressionOptions", w_suppression_options(x)))
@@ -139,7 +139,7 @@ fn call_create_contact(contact_list_name: Str, email_address: Str, topic_prefere
     let mut o: List[json.Field] = []
     o.push(json.field("EmailAddress", json.Str(email_address)))
     if !topic_preferences.is_empty() {
-        o.push(json.field("TopicPreferences", json.Arr(topic_preferences.map(|x| w_topic_preference(x)))))
+        o.push(json.field("TopicPreferences", json.Arr(topic_preferences.map(w_topic_preference))))
     }
     if let Some(x) = unsubscribe_all {
         o.push(json.field("UnsubscribeAll", json.Bool(x)))
@@ -165,13 +165,13 @@ fn call_create_contact_list(contact_list_name: Str, topics: List[Topic], descrip
     let mut o: List[json.Field] = []
     o.push(json.field("ContactListName", json.Str(contact_list_name)))
     if !topics.is_empty() {
-        o.push(json.field("Topics", json.Arr(topics.map(|x| w_topic(x)))))
+        o.push(json.field("Topics", json.Arr(topics.map(w_topic))))
     }
     if let Some(x) = description {
         o.push(json.field("Description", json.Str(x)))
     }
     if !tags.is_empty() {
-        o.push(json.field("Tags", json.Arr(tags.map(|x| w_tag(x)))))
+        o.push(json.field("Tags", json.Arr(tags.map(w_tag))))
     }
     let body = json.stringify(json.Obj(o)).to_bytes()
     let h: List[(Str, Str)] = [("content-type", "application/json")]
@@ -196,7 +196,7 @@ fn call_create_custom_verification_email_template(template_name: Str, from_email
     o.push(json.field("SuccessRedirectionURL", json.Str(success_redirection_url)))
     o.push(json.field("FailureRedirectionURL", json.Str(failure_redirection_url)))
     if !tags.is_empty() {
-        o.push(json.field("Tags", json.Arr(tags.map(|x| w_tag(x)))))
+        o.push(json.field("Tags", json.Arr(tags.map(w_tag))))
     }
     let body = json.stringify(json.Obj(o)).to_bytes()
     let h: List[(Str, Str)] = [("content-type", "application/json")]
@@ -218,7 +218,7 @@ fn call_create_dedicated_ip_pool(pool_name: Str, tags: List[Tag], scaling_mode: 
     let mut o: List[json.Field] = []
     o.push(json.field("PoolName", json.Str(pool_name)))
     if !tags.is_empty() {
-        o.push(json.field("Tags", json.Arr(tags.map(|x| w_tag(x)))))
+        o.push(json.field("Tags", json.Arr(tags.map(w_tag))))
     }
     if let Some(x) = scaling_mode {
         o.push(json.field("ScalingMode", json.Str(x)))
@@ -251,7 +251,7 @@ fn call_create_deliverability_test_report(from_email_address: Str, content: Emai
         o.push(json.field("ReportName", json.Str(x)))
     }
     if !tags.is_empty() {
-        o.push(json.field("Tags", json.Arr(tags.map(|x| w_tag(x)))))
+        o.push(json.field("Tags", json.Arr(tags.map(w_tag))))
     }
     let body = json.stringify(json.Obj(o)).to_bytes()
     let h: List[(Str, Str)] = [("content-type", "application/json")]
@@ -268,7 +268,7 @@ pub fn create_email_identity(c: aws.Client, email_identity: Str, tags: List[Tag]
     Ok(CreateEmailIdentityResponse {
         identity_type: aws.at(v, "IdentityType").map(|x| x.as_str() ?? ""),
         verified_for_sending_status: aws.at(v, "VerifiedForSendingStatus").map(|x| x.as_bool() ?? false),
-        dkim_attributes: aws.at(v, "DkimAttributes").map(|x| r_dkim_attributes(x)),
+        dkim_attributes: aws.at(v, "DkimAttributes").map(r_dkim_attributes),
     })
 }
 
@@ -277,7 +277,7 @@ fn call_create_email_identity(email_identity: Str, tags: List[Tag], dkim_signing
     let mut o: List[json.Field] = []
     o.push(json.field("EmailIdentity", json.Str(email_identity)))
     if !tags.is_empty() {
-        o.push(json.field("Tags", json.Arr(tags.map(|x| w_tag(x)))))
+        o.push(json.field("Tags", json.Arr(tags.map(w_tag))))
     }
     if let Some(x) = dkim_signing_attributes {
         o.push(json.field("DkimSigningAttributes", w_dkim_signing_attributes(x)))
@@ -322,7 +322,7 @@ fn call_create_email_template(template_name: Str, template_content: EmailTemplat
     o.push(json.field("TemplateName", json.Str(template_name)))
     o.push(json.field("TemplateContent", w_email_template_content(template_content)))
     if !tags.is_empty() {
-        o.push(json.field("Tags", json.Arr(tags.map(|x| w_tag(x)))))
+        o.push(json.field("Tags", json.Arr(tags.map(w_tag))))
     }
     let body = json.stringify(json.Obj(o)).to_bytes()
     let h: List[(Str, Str)] = [("content-type", "application/json")]
@@ -389,7 +389,7 @@ fn call_create_multi_region_endpoint(endpoint_name: Str, details: Details, tags:
     o.push(json.field("EndpointName", json.Str(endpoint_name)))
     o.push(json.field("Details", w_details(details)))
     if !tags.is_empty() {
-        o.push(json.field("Tags", json.Arr(tags.map(|x| w_tag(x)))))
+        o.push(json.field("Tags", json.Arr(tags.map(w_tag))))
     }
     let body = json.stringify(json.Obj(o)).to_bytes()
     let h: List[(Str, Str)] = [("content-type", "application/json")]
@@ -406,10 +406,10 @@ pub fn create_tenant(c: aws.Client, tenant_name: Str, tags: List[Tag] = [], supp
         tenant_name: aws.at(v, "TenantName").map(|x| x.as_str() ?? ""),
         tenant_id: aws.at(v, "TenantId").map(|x| x.as_str() ?? ""),
         tenant_arn: aws.at(v, "TenantArn").map(|x| x.as_str() ?? ""),
-        created_timestamp: aws.at(v, "CreatedTimestamp").map(|x| aws.when(x)),
-        tags: ((aws.at(v, "Tags") ?? json.Null).as_list() ?? []).map(|x| r_tag(x)),
+        created_timestamp: aws.at(v, "CreatedTimestamp").map(aws.when),
+        tags: ((aws.at(v, "Tags") ?? json.Null).as_list() ?? []).map(r_tag),
         sending_status: aws.at(v, "SendingStatus").map(|x| x.as_str() ?? ""),
-        suppression_attributes: aws.at(v, "SuppressionAttributes").map(|x| r_tenant_suppression_attributes(x)),
+        suppression_attributes: aws.at(v, "SuppressionAttributes").map(r_tenant_suppression_attributes),
     })
 }
 
@@ -418,7 +418,7 @@ fn call_create_tenant(tenant_name: Str, tags: List[Tag], suppression_attributes:
     let mut o: List[json.Field] = []
     o.push(json.field("TenantName", json.Str(tenant_name)))
     if !tags.is_empty() {
-        o.push(json.field("Tags", json.Arr(tags.map(|x| w_tag(x)))))
+        o.push(json.field("Tags", json.Arr(tags.map(w_tag))))
     }
     if let Some(x) = suppression_attributes {
         o.push(json.field("SuppressionAttributes", w_tenant_suppression_attributes(x)))
@@ -684,12 +684,12 @@ pub fn get_account(c: aws.Client) -> Result[GetAccountResponse, aws.Failure] {
         dedicated_ip_auto_warmup_enabled: aws.at(v, "DedicatedIpAutoWarmupEnabled").map(|x| x.as_bool() ?? false),
         enforcement_status: aws.at(v, "EnforcementStatus").map(|x| x.as_str() ?? ""),
         production_access_enabled: aws.at(v, "ProductionAccessEnabled").map(|x| x.as_bool() ?? false),
-        send_quota: aws.at(v, "SendQuota").map(|x| r_send_quota(x)),
+        send_quota: aws.at(v, "SendQuota").map(r_send_quota),
         sending_enabled: aws.at(v, "SendingEnabled").map(|x| x.as_bool() ?? false),
-        suppression_attributes: aws.at(v, "SuppressionAttributes").map(|x| r_suppression_attributes(x)),
-        details: aws.at(v, "Details").map(|x| r_account_details(x)),
-        vdm_attributes: aws.at(v, "VdmAttributes").map(|x| r_vdm_attributes(x)),
-        pricing_attributes: aws.at(v, "PricingAttributes").map(|x| r_pricing_attributes(x)),
+        suppression_attributes: aws.at(v, "SuppressionAttributes").map(r_suppression_attributes),
+        details: aws.at(v, "Details").map(r_account_details),
+        vdm_attributes: aws.at(v, "VdmAttributes").map(r_vdm_attributes),
+        pricing_attributes: aws.at(v, "PricingAttributes").map(r_pricing_attributes),
     })
 }
 
@@ -708,7 +708,7 @@ pub fn get_blacklist_reports(c: aws.Client, blacklist_item_names: List[Str]) -> 
     let r = c.send(call_get_blacklist_reports(blacklist_item_names))?
     let v = aws.read_json(r, "ses GetBlacklistReports")?
     Ok(GetBlacklistReportsResponse {
-        blacklist_report: map(aws.fields(aws.at(v, "BlacklistReport") ?? json.Null).map(|x| (x.0, (x.1.as_list() ?? []).map(|x| r_blacklist_entry(x))))),
+        blacklist_report: map(aws.fields(aws.at(v, "BlacklistReport") ?? json.Null).map(|x| (x.0, (x.1.as_list() ?? []).map(r_blacklist_entry)))),
     })
 }
 
@@ -732,15 +732,15 @@ pub fn get_configuration_set(c: aws.Client, configuration_set_name: Str) -> Resu
     let v = aws.read_json(r, "ses GetConfigurationSet")?
     Ok(GetConfigurationSetResponse {
         configuration_set_name: aws.at(v, "ConfigurationSetName").map(|x| x.as_str() ?? ""),
-        tracking_options: aws.at(v, "TrackingOptions").map(|x| r_tracking_options(x)),
-        delivery_options: aws.at(v, "DeliveryOptions").map(|x| r_delivery_options(x)),
-        reputation_options: aws.at(v, "ReputationOptions").map(|x| r_reputation_options(x)),
-        sending_options: aws.at(v, "SendingOptions").map(|x| r_sending_options(x)),
-        tags: ((aws.at(v, "Tags") ?? json.Null).as_list() ?? []).map(|x| r_tag(x)),
-        suppression_options: aws.at(v, "SuppressionOptions").map(|x| r_suppression_options(x)),
-        vdm_options: aws.at(v, "VdmOptions").map(|x| r_vdm_options(x)),
-        archiving_options: aws.at(v, "ArchivingOptions").map(|x| r_archiving_options(x)),
-        message_security_options: aws.at(v, "MessageSecurityOptions").map(|x| r_message_security_options(x)),
+        tracking_options: aws.at(v, "TrackingOptions").map(r_tracking_options),
+        delivery_options: aws.at(v, "DeliveryOptions").map(r_delivery_options),
+        reputation_options: aws.at(v, "ReputationOptions").map(r_reputation_options),
+        sending_options: aws.at(v, "SendingOptions").map(r_sending_options),
+        tags: ((aws.at(v, "Tags") ?? json.Null).as_list() ?? []).map(r_tag),
+        suppression_options: aws.at(v, "SuppressionOptions").map(r_suppression_options),
+        vdm_options: aws.at(v, "VdmOptions").map(r_vdm_options),
+        archiving_options: aws.at(v, "ArchivingOptions").map(r_archiving_options),
+        message_security_options: aws.at(v, "MessageSecurityOptions").map(r_message_security_options),
     })
 }
 
@@ -759,7 +759,7 @@ pub fn get_configuration_set_event_destinations(c: aws.Client, configuration_set
     let r = c.send(call_get_configuration_set_event_destinations(configuration_set_name))?
     let v = aws.read_json(r, "ses GetConfigurationSetEventDestinations")?
     Ok(GetConfigurationSetEventDestinationsResponse {
-        event_destinations: ((aws.at(v, "EventDestinations") ?? json.Null).as_list() ?? []).map(|x| r_event_destination(x)),
+        event_destinations: ((aws.at(v, "EventDestinations") ?? json.Null).as_list() ?? []).map(r_event_destination),
     })
 }
 
@@ -779,12 +779,12 @@ pub fn get_contact(c: aws.Client, contact_list_name: Str, email_address: Str) ->
     Ok(GetContactResponse {
         contact_list_name: aws.at(v, "ContactListName").map(|x| x.as_str() ?? ""),
         email_address: aws.at(v, "EmailAddress").map(|x| x.as_str() ?? ""),
-        topic_preferences: ((aws.at(v, "TopicPreferences") ?? json.Null).as_list() ?? []).map(|x| r_topic_preference(x)),
-        topic_default_preferences: ((aws.at(v, "TopicDefaultPreferences") ?? json.Null).as_list() ?? []).map(|x| r_topic_preference(x)),
+        topic_preferences: ((aws.at(v, "TopicPreferences") ?? json.Null).as_list() ?? []).map(r_topic_preference),
+        topic_default_preferences: ((aws.at(v, "TopicDefaultPreferences") ?? json.Null).as_list() ?? []).map(r_topic_preference),
         unsubscribe_all: aws.at(v, "UnsubscribeAll").map(|x| x.as_bool() ?? false),
         attributes_data: aws.at(v, "AttributesData").map(|x| x.as_str() ?? ""),
-        created_timestamp: aws.at(v, "CreatedTimestamp").map(|x| aws.when(x)),
-        last_updated_timestamp: aws.at(v, "LastUpdatedTimestamp").map(|x| aws.when(x)),
+        created_timestamp: aws.at(v, "CreatedTimestamp").map(aws.when),
+        last_updated_timestamp: aws.at(v, "LastUpdatedTimestamp").map(aws.when),
     })
 }
 
@@ -803,11 +803,11 @@ pub fn get_contact_list(c: aws.Client, contact_list_name: Str) -> Result[GetCont
     let v = aws.read_json(r, "ses GetContactList")?
     Ok(GetContactListResponse {
         contact_list_name: aws.at(v, "ContactListName").map(|x| x.as_str() ?? ""),
-        topics: ((aws.at(v, "Topics") ?? json.Null).as_list() ?? []).map(|x| r_topic(x)),
+        topics: ((aws.at(v, "Topics") ?? json.Null).as_list() ?? []).map(r_topic),
         description: aws.at(v, "Description").map(|x| x.as_str() ?? ""),
-        created_timestamp: aws.at(v, "CreatedTimestamp").map(|x| aws.when(x)),
-        last_updated_timestamp: aws.at(v, "LastUpdatedTimestamp").map(|x| aws.when(x)),
-        tags: ((aws.at(v, "Tags") ?? json.Null).as_list() ?? []).map(|x| r_tag(x)),
+        created_timestamp: aws.at(v, "CreatedTimestamp").map(aws.when),
+        last_updated_timestamp: aws.at(v, "LastUpdatedTimestamp").map(aws.when),
+        tags: ((aws.at(v, "Tags") ?? json.Null).as_list() ?? []).map(r_tag),
     })
 }
 
@@ -830,7 +830,7 @@ pub fn get_custom_verification_email_template(c: aws.Client, template_name: Str)
         from_email_address: aws.at(v, "FromEmailAddress").map(|x| x.as_str() ?? ""),
         template_subject: aws.at(v, "TemplateSubject").map(|x| x.as_str() ?? ""),
         template_content: aws.at(v, "TemplateContent").map(|x| x.as_str() ?? ""),
-        tags: ((aws.at(v, "Tags") ?? json.Null).as_list() ?? []).map(|x| r_tag(x)),
+        tags: ((aws.at(v, "Tags") ?? json.Null).as_list() ?? []).map(r_tag),
         success_redirection_url: aws.at(v, "SuccessRedirectionURL").map(|x| x.as_str() ?? ""),
         failure_redirection_url: aws.at(v, "FailureRedirectionURL").map(|x| x.as_str() ?? ""),
     })
@@ -852,7 +852,7 @@ pub fn get_dedicated_ip(c: aws.Client, ip: Str) -> Result[GetDedicatedIpResponse
     let r = c.send(call_get_dedicated_ip(ip))?
     let v = aws.read_json(r, "ses GetDedicatedIp")?
     Ok(GetDedicatedIpResponse {
-        dedicated_ip: aws.at(v, "DedicatedIp").map(|x| r_dedicated_ip(x)),
+        dedicated_ip: aws.at(v, "DedicatedIp").map(r_dedicated_ip),
     })
 }
 
@@ -870,7 +870,7 @@ pub fn get_dedicated_ip_pool(c: aws.Client, pool_name: Str) -> Result[GetDedicat
     let r = c.send(call_get_dedicated_ip_pool(pool_name))?
     let v = aws.read_json(r, "ses GetDedicatedIpPool")?
     Ok(GetDedicatedIpPoolResponse {
-        dedicated_ip_pool: aws.at(v, "DedicatedIpPool").map(|x| r_dedicated_ip_pool(x)),
+        dedicated_ip_pool: aws.at(v, "DedicatedIpPool").map(r_dedicated_ip_pool),
     })
 }
 
@@ -889,7 +889,7 @@ pub fn get_dedicated_ips(c: aws.Client, pool_name: Option[Str] = None, next_toke
     let r = c.send(call_get_dedicated_ips(pool_name, next_token, page_size))?
     let v = aws.read_json(r, "ses GetDedicatedIps")?
     Ok(GetDedicatedIpsResponse {
-        dedicated_ips: ((aws.at(v, "DedicatedIps") ?? json.Null).as_list() ?? []).map(|x| r_dedicated_ip(x)),
+        dedicated_ips: ((aws.at(v, "DedicatedIps") ?? json.Null).as_list() ?? []).map(r_dedicated_ip),
         next_token: aws.at(v, "NextToken").map(|x| x.as_str() ?? ""),
     })
 }
@@ -919,10 +919,10 @@ pub fn get_deliverability_dashboard_options(c: aws.Client) -> Result[GetDelivera
     let v = aws.read_json(r, "ses GetDeliverabilityDashboardOptions")?
     Ok(GetDeliverabilityDashboardOptionsResponse {
         dashboard_enabled: (aws.at(v, "DashboardEnabled") ?? json.Null).as_bool() ?? false,
-        subscription_expiry_date: aws.at(v, "SubscriptionExpiryDate").map(|x| aws.when(x)),
+        subscription_expiry_date: aws.at(v, "SubscriptionExpiryDate").map(aws.when),
         account_status: aws.at(v, "AccountStatus").map(|x| x.as_str() ?? ""),
-        active_subscribed_domains: ((aws.at(v, "ActiveSubscribedDomains") ?? json.Null).as_list() ?? []).map(|x| r_domain_deliverability_tracking_option(x)),
-        pending_expiration_subscribed_domains: ((aws.at(v, "PendingExpirationSubscribedDomains") ?? json.Null).as_list() ?? []).map(|x| r_domain_deliverability_tracking_option(x)),
+        active_subscribed_domains: ((aws.at(v, "ActiveSubscribedDomains") ?? json.Null).as_list() ?? []).map(r_domain_deliverability_tracking_option),
+        pending_expiration_subscribed_domains: ((aws.at(v, "PendingExpirationSubscribedDomains") ?? json.Null).as_list() ?? []).map(r_domain_deliverability_tracking_option),
     })
 }
 
@@ -942,9 +942,9 @@ pub fn get_deliverability_test_report(c: aws.Client, report_id: Str) -> Result[G
     Ok(GetDeliverabilityTestReportResponse {
         deliverability_test_report: r_deliverability_test_report(aws.at(v, "DeliverabilityTestReport") ?? json.Null),
         overall_placement: r_placement_statistics(aws.at(v, "OverallPlacement") ?? json.Null),
-        isp_placements: ((aws.at(v, "IspPlacements") ?? json.Null).as_list() ?? []).map(|x| r_isp_placement(x)),
+        isp_placements: ((aws.at(v, "IspPlacements") ?? json.Null).as_list() ?? []).map(r_isp_placement),
         message: aws.at(v, "Message").map(|x| x.as_str() ?? ""),
-        tags: ((aws.at(v, "Tags") ?? json.Null).as_list() ?? []).map(|x| r_tag(x)),
+        tags: ((aws.at(v, "Tags") ?? json.Null).as_list() ?? []).map(r_tag),
     })
 }
 
@@ -982,7 +982,7 @@ pub fn get_domain_statistics_report(c: aws.Client, domain: Str, start_date: Int[
     let v = aws.read_json(r, "ses GetDomainStatisticsReport")?
     Ok(GetDomainStatisticsReportResponse {
         overall_volume: r_overall_volume(aws.at(v, "OverallVolume") ?? json.Null),
-        daily_volumes: ((aws.at(v, "DailyVolumes") ?? json.Null).as_list() ?? []).map(|x| r_daily_volume(x)),
+        daily_volumes: ((aws.at(v, "DailyVolumes") ?? json.Null).as_list() ?? []).map(r_daily_volume),
     })
 }
 
@@ -1003,7 +1003,7 @@ pub fn get_email_address_insights(c: aws.Client, email_address: Str) -> Result[G
     let r = c.send(call_get_email_address_insights(email_address))?
     let v = aws.read_json(r, "ses GetEmailAddressInsights")?
     Ok(GetEmailAddressInsightsResponse {
-        mailbox_validation: aws.at(v, "MailboxValidation").map(|x| r_mailbox_validation(x)),
+        mailbox_validation: aws.at(v, "MailboxValidation").map(r_mailbox_validation),
     })
 }
 
@@ -1028,13 +1028,13 @@ pub fn get_email_identity(c: aws.Client, email_identity: Str) -> Result[GetEmail
         identity_type: aws.at(v, "IdentityType").map(|x| x.as_str() ?? ""),
         feedback_forwarding_status: aws.at(v, "FeedbackForwardingStatus").map(|x| x.as_bool() ?? false),
         verified_for_sending_status: aws.at(v, "VerifiedForSendingStatus").map(|x| x.as_bool() ?? false),
-        dkim_attributes: aws.at(v, "DkimAttributes").map(|x| r_dkim_attributes(x)),
-        mail_from_attributes: aws.at(v, "MailFromAttributes").map(|x| r_mail_from_attributes(x)),
+        dkim_attributes: aws.at(v, "DkimAttributes").map(r_dkim_attributes),
+        mail_from_attributes: aws.at(v, "MailFromAttributes").map(r_mail_from_attributes),
         policies: map(aws.fields(aws.at(v, "Policies") ?? json.Null).map(|x| (x.0, x.1.as_str() ?? ""))),
-        tags: ((aws.at(v, "Tags") ?? json.Null).as_list() ?? []).map(|x| r_tag(x)),
+        tags: ((aws.at(v, "Tags") ?? json.Null).as_list() ?? []).map(r_tag),
         configuration_set_name: aws.at(v, "ConfigurationSetName").map(|x| x.as_str() ?? ""),
         verification_status: aws.at(v, "VerificationStatus").map(|x| x.as_str() ?? ""),
-        verification_info: aws.at(v, "VerificationInfo").map(|x| r_verification_info(x)),
+        verification_info: aws.at(v, "VerificationInfo").map(r_verification_info),
     })
 }
 
@@ -1074,7 +1074,7 @@ pub fn get_email_template(c: aws.Client, template_name: Str) -> Result[GetEmailT
     Ok(GetEmailTemplateResponse {
         template_name: (aws.at(v, "TemplateName") ?? json.Null).as_str() ?? "",
         template_content: r_email_template_content(aws.at(v, "TemplateContent") ?? json.Null),
-        tags: ((aws.at(v, "Tags") ?? json.Null).as_list() ?? []).map(|x| r_tag(x)),
+        tags: ((aws.at(v, "Tags") ?? json.Null).as_list() ?? []).map(r_tag),
     })
 }
 
@@ -1095,12 +1095,12 @@ pub fn get_export_job(c: aws.Client, job_id: Str) -> Result[GetExportJobResponse
         job_id: aws.at(v, "JobId").map(|x| x.as_str() ?? ""),
         export_source_type: aws.at(v, "ExportSourceType").map(|x| x.as_str() ?? ""),
         job_status: aws.at(v, "JobStatus").map(|x| x.as_str() ?? ""),
-        export_destination: aws.at(v, "ExportDestination").map(|x| r_export_destination(x)),
-        export_data_source: aws.at(v, "ExportDataSource").map(|x| r_export_data_source(x)),
-        created_timestamp: aws.at(v, "CreatedTimestamp").map(|x| aws.when(x)),
-        completed_timestamp: aws.at(v, "CompletedTimestamp").map(|x| aws.when(x)),
-        failure_info: aws.at(v, "FailureInfo").map(|x| r_failure_info(x)),
-        statistics: aws.at(v, "Statistics").map(|x| r_export_statistics(x)),
+        export_destination: aws.at(v, "ExportDestination").map(r_export_destination),
+        export_data_source: aws.at(v, "ExportDataSource").map(r_export_data_source),
+        created_timestamp: aws.at(v, "CreatedTimestamp").map(aws.when),
+        completed_timestamp: aws.at(v, "CompletedTimestamp").map(aws.when),
+        failure_info: aws.at(v, "FailureInfo").map(r_failure_info),
+        statistics: aws.at(v, "Statistics").map(r_export_statistics),
     })
 }
 
@@ -1119,12 +1119,12 @@ pub fn get_import_job(c: aws.Client, job_id: Str) -> Result[GetImportJobResponse
     let v = aws.read_json(r, "ses GetImportJob")?
     Ok(GetImportJobResponse {
         job_id: aws.at(v, "JobId").map(|x| x.as_str() ?? ""),
-        import_destination: aws.at(v, "ImportDestination").map(|x| r_import_destination(x)),
-        import_data_source: aws.at(v, "ImportDataSource").map(|x| r_import_data_source(x)),
-        failure_info: aws.at(v, "FailureInfo").map(|x| r_failure_info(x)),
+        import_destination: aws.at(v, "ImportDestination").map(r_import_destination),
+        import_data_source: aws.at(v, "ImportDataSource").map(r_import_data_source),
+        failure_info: aws.at(v, "FailureInfo").map(r_failure_info),
         job_status: aws.at(v, "JobStatus").map(|x| x.as_str() ?? ""),
-        created_timestamp: aws.at(v, "CreatedTimestamp").map(|x| aws.when(x)),
-        completed_timestamp: aws.at(v, "CompletedTimestamp").map(|x| aws.when(x)),
+        created_timestamp: aws.at(v, "CreatedTimestamp").map(aws.when),
+        completed_timestamp: aws.at(v, "CompletedTimestamp").map(aws.when),
         processed_records_count: aws.at(v, "ProcessedRecordsCount").map(|x| x.as_int() ?? 0),
         failed_records_count: aws.at(v, "FailedRecordsCount").map(|x| x.as_int() ?? 0),
     })
@@ -1149,8 +1149,8 @@ pub fn get_message_insights(c: aws.Client, message_id: Str) -> Result[GetMessage
         message_id: aws.at(v, "MessageId").map(|x| x.as_str() ?? ""),
         from_email_address: aws.at(v, "FromEmailAddress").map(|x| secret.hide(x.as_str() ?? "")),
         subject: aws.at(v, "Subject").map(|x| secret.hide(x.as_str() ?? "")),
-        email_tags: ((aws.at(v, "EmailTags") ?? json.Null).as_list() ?? []).map(|x| r_message_tag(x)),
-        insights: ((aws.at(v, "Insights") ?? json.Null).as_list() ?? []).map(|x| r_email_insights(x)),
+        email_tags: ((aws.at(v, "EmailTags") ?? json.Null).as_list() ?? []).map(r_message_tag),
+        insights: ((aws.at(v, "Insights") ?? json.Null).as_list() ?? []).map(r_email_insights),
     })
 }
 
@@ -1170,10 +1170,10 @@ pub fn get_multi_region_endpoint(c: aws.Client, endpoint_name: Str) -> Result[Ge
     Ok(GetMultiRegionEndpointResponse {
         endpoint_name: aws.at(v, "EndpointName").map(|x| x.as_str() ?? ""),
         endpoint_id: aws.at(v, "EndpointId").map(|x| x.as_str() ?? ""),
-        routes: ((aws.at(v, "Routes") ?? json.Null).as_list() ?? []).map(|x| r_route(x)),
+        routes: ((aws.at(v, "Routes") ?? json.Null).as_list() ?? []).map(r_route),
         status: aws.at(v, "Status").map(|x| x.as_str() ?? ""),
-        created_timestamp: aws.at(v, "CreatedTimestamp").map(|x| aws.when(x)),
-        last_updated_timestamp: aws.at(v, "LastUpdatedTimestamp").map(|x| aws.when(x)),
+        created_timestamp: aws.at(v, "CreatedTimestamp").map(aws.when),
+        last_updated_timestamp: aws.at(v, "LastUpdatedTimestamp").map(aws.when),
     })
 }
 
@@ -1194,7 +1194,7 @@ pub fn get_reputation_entity(c: aws.Client, reputation_entity_reference: Str, re
     let r = c.send(call_get_reputation_entity(reputation_entity_reference, reputation_entity_type))?
     let v = aws.read_json(r, "ses GetReputationEntity")?
     Ok(GetReputationEntityResponse {
-        reputation_entity: aws.at(v, "ReputationEntity").map(|x| r_reputation_entity(x)),
+        reputation_entity: aws.at(v, "ReputationEntity").map(r_reputation_entity),
     })
 }
 
@@ -1235,7 +1235,7 @@ pub fn get_tenant(c: aws.Client, tenant_name: Str) -> Result[GetTenantResponse, 
     let r = c.send(call_get_tenant(tenant_name))?
     let v = aws.read_json(r, "ses GetTenant")?
     Ok(GetTenantResponse {
-        tenant: aws.at(v, "Tenant").map(|x| r_tenant(x)),
+        tenant: aws.at(v, "Tenant").map(r_tenant),
     })
 }
 
@@ -1283,7 +1283,7 @@ pub fn list_contact_lists(c: aws.Client, page_size: Option[Int] = None, next_tok
     let r = c.send(call_list_contact_lists(page_size, next_token))?
     let v = aws.read_json(r, "ses ListContactLists")?
     Ok(ListContactListsResponse {
-        contact_lists: ((aws.at(v, "ContactLists") ?? json.Null).as_list() ?? []).map(|x| r_contact_list(x)),
+        contact_lists: ((aws.at(v, "ContactLists") ?? json.Null).as_list() ?? []).map(r_contact_list),
         next_token: aws.at(v, "NextToken").map(|x| x.as_str() ?? ""),
     })
 }
@@ -1308,7 +1308,7 @@ pub fn list_contacts(c: aws.Client, contact_list_name: Str, filter: Option[ListC
     let r = c.send(call_list_contacts(contact_list_name, filter, page_size, next_token))?
     let v = aws.read_json(r, "ses ListContacts")?
     Ok(ListContactsResponse {
-        contacts: ((aws.at(v, "Contacts") ?? json.Null).as_list() ?? []).map(|x| r_contact(x)),
+        contacts: ((aws.at(v, "Contacts") ?? json.Null).as_list() ?? []).map(r_contact),
         next_token: aws.at(v, "NextToken").map(|x| x.as_str() ?? ""),
     })
 }
@@ -1337,7 +1337,7 @@ pub fn list_custom_verification_email_templates(c: aws.Client, next_token: Optio
     let r = c.send(call_list_custom_verification_email_templates(next_token, page_size))?
     let v = aws.read_json(r, "ses ListCustomVerificationEmailTemplates")?
     Ok(ListCustomVerificationEmailTemplatesResponse {
-        custom_verification_email_templates: ((aws.at(v, "CustomVerificationEmailTemplates") ?? json.Null).as_list() ?? []).map(|x| r_custom_verification_email_template_metadata(x)),
+        custom_verification_email_templates: ((aws.at(v, "CustomVerificationEmailTemplates") ?? json.Null).as_list() ?? []).map(r_custom_verification_email_template_metadata),
         next_token: aws.at(v, "NextToken").map(|x| x.as_str() ?? ""),
     })
 }
@@ -1388,7 +1388,7 @@ pub fn list_deliverability_test_reports(c: aws.Client, next_token: Option[Str] =
     let r = c.send(call_list_deliverability_test_reports(next_token, page_size))?
     let v = aws.read_json(r, "ses ListDeliverabilityTestReports")?
     Ok(ListDeliverabilityTestReportsResponse {
-        deliverability_test_reports: ((aws.at(v, "DeliverabilityTestReports") ?? json.Null).as_list() ?? []).map(|x| r_deliverability_test_report(x)),
+        deliverability_test_reports: ((aws.at(v, "DeliverabilityTestReports") ?? json.Null).as_list() ?? []).map(r_deliverability_test_report),
         next_token: aws.at(v, "NextToken").map(|x| x.as_str() ?? ""),
     })
 }
@@ -1414,7 +1414,7 @@ pub fn list_domain_deliverability_campaigns(c: aws.Client, start_date: Int[ms], 
     let r = c.send(call_list_domain_deliverability_campaigns(start_date, end_date, subscribed_domain, next_token, page_size))?
     let v = aws.read_json(r, "ses ListDomainDeliverabilityCampaigns")?
     Ok(ListDomainDeliverabilityCampaignsResponse {
-        domain_deliverability_campaigns: ((aws.at(v, "DomainDeliverabilityCampaigns") ?? json.Null).as_list() ?? []).map(|x| r_domain_deliverability_campaign(x)),
+        domain_deliverability_campaigns: ((aws.at(v, "DomainDeliverabilityCampaigns") ?? json.Null).as_list() ?? []).map(r_domain_deliverability_campaign),
         next_token: aws.at(v, "NextToken").map(|x| x.as_str() ?? ""),
     })
 }
@@ -1441,7 +1441,7 @@ pub fn list_email_identities(c: aws.Client, filter: List[(Str, Str)] = [], next_
     let r = c.send(call_list_email_identities(filter, next_token, page_size))?
     let v = aws.read_json(r, "ses ListEmailIdentities")?
     Ok(ListEmailIdentitiesResponse {
-        email_identities: ((aws.at(v, "EmailIdentities") ?? json.Null).as_list() ?? []).map(|x| r_identity_info(x)),
+        email_identities: ((aws.at(v, "EmailIdentities") ?? json.Null).as_list() ?? []).map(r_identity_info),
         next_token: aws.at(v, "NextToken").map(|x| x.as_str() ?? ""),
     })
 }
@@ -1471,7 +1471,7 @@ pub fn list_email_identity_certificates(c: aws.Client, email_identity: Str, next
     let r = c.send(call_list_email_identity_certificates(email_identity, next_token, page_size))?
     let v = aws.read_json(r, "ses ListEmailIdentityCertificates")?
     Ok(ListEmailIdentityCertificatesResponse {
-        certificates: ((aws.at(v, "Certificates") ?? json.Null).as_list() ?? []).map(|x| r_identity_certificate(x)),
+        certificates: ((aws.at(v, "Certificates") ?? json.Null).as_list() ?? []).map(r_identity_certificate),
         next_token: aws.at(v, "NextToken").map(|x| x.as_str() ?? ""),
     })
 }
@@ -1498,7 +1498,7 @@ pub fn list_email_templates(c: aws.Client, next_token: Option[Str] = None, page_
     let r = c.send(call_list_email_templates(next_token, page_size))?
     let v = aws.read_json(r, "ses ListEmailTemplates")?
     Ok(ListEmailTemplatesResponse {
-        templates_metadata: ((aws.at(v, "TemplatesMetadata") ?? json.Null).as_list() ?? []).map(|x| r_email_template_metadata(x)),
+        templates_metadata: ((aws.at(v, "TemplatesMetadata") ?? json.Null).as_list() ?? []).map(r_email_template_metadata),
         next_token: aws.at(v, "NextToken").map(|x| x.as_str() ?? ""),
     })
 }
@@ -1524,7 +1524,7 @@ pub fn list_export_jobs(c: aws.Client, next_token: Option[Str] = None, page_size
     let r = c.send(call_list_export_jobs(next_token, page_size, export_source_type, job_status))?
     let v = aws.read_json(r, "ses ListExportJobs")?
     Ok(ListExportJobsResponse {
-        export_jobs: ((aws.at(v, "ExportJobs") ?? json.Null).as_list() ?? []).map(|x| r_export_job_summary(x)),
+        export_jobs: ((aws.at(v, "ExportJobs") ?? json.Null).as_list() ?? []).map(r_export_job_summary),
         next_token: aws.at(v, "NextToken").map(|x| x.as_str() ?? ""),
     })
 }
@@ -1556,7 +1556,7 @@ pub fn list_import_jobs(c: aws.Client, import_destination_type: Option[Str] = No
     let r = c.send(call_list_import_jobs(import_destination_type, next_token, page_size))?
     let v = aws.read_json(r, "ses ListImportJobs")?
     Ok(ListImportJobsResponse {
-        import_jobs: ((aws.at(v, "ImportJobs") ?? json.Null).as_list() ?? []).map(|x| r_import_job_summary(x)),
+        import_jobs: ((aws.at(v, "ImportJobs") ?? json.Null).as_list() ?? []).map(r_import_job_summary),
         next_token: aws.at(v, "NextToken").map(|x| x.as_str() ?? ""),
     })
 }
@@ -1584,7 +1584,7 @@ pub fn list_multi_region_endpoints(c: aws.Client, next_token: Option[Str] = None
     let r = c.send(call_list_multi_region_endpoints(next_token, page_size))?
     let v = aws.read_json(r, "ses ListMultiRegionEndpoints")?
     Ok(ListMultiRegionEndpointsResponse {
-        multi_region_endpoints: ((aws.at(v, "MultiRegionEndpoints") ?? json.Null).as_list() ?? []).map(|x| r_multi_region_endpoint(x)),
+        multi_region_endpoints: ((aws.at(v, "MultiRegionEndpoints") ?? json.Null).as_list() ?? []).map(r_multi_region_endpoint),
         next_token: aws.at(v, "NextToken").map(|x| x.as_str() ?? ""),
     })
 }
@@ -1610,7 +1610,7 @@ pub fn list_recommendations(c: aws.Client, filter: List[(Str, Str)] = [], next_t
     let r = c.send(call_list_recommendations(filter, next_token, page_size))?
     let v = aws.read_json(r, "ses ListRecommendations")?
     Ok(ListRecommendationsResponse {
-        recommendations: ((aws.at(v, "Recommendations") ?? json.Null).as_list() ?? []).map(|x| r_recommendation(x)),
+        recommendations: ((aws.at(v, "Recommendations") ?? json.Null).as_list() ?? []).map(r_recommendation),
         next_token: aws.at(v, "NextToken").map(|x| x.as_str() ?? ""),
     })
 }
@@ -1639,7 +1639,7 @@ pub fn list_reputation_entities(c: aws.Client, filter: List[(Str, Str)] = [], ne
     let r = c.send(call_list_reputation_entities(filter, next_token, page_size))?
     let v = aws.read_json(r, "ses ListReputationEntities")?
     Ok(ListReputationEntitiesResponse {
-        reputation_entities: ((aws.at(v, "ReputationEntities") ?? json.Null).as_list() ?? []).map(|x| r_reputation_entity(x)),
+        reputation_entities: ((aws.at(v, "ReputationEntities") ?? json.Null).as_list() ?? []).map(r_reputation_entity),
         next_token: aws.at(v, "NextToken").map(|x| x.as_str() ?? ""),
     })
 }
@@ -1668,7 +1668,7 @@ pub fn list_resource_tenants(c: aws.Client, resource_arn: Str, page_size: Option
     let r = c.send(call_list_resource_tenants(resource_arn, page_size, next_token))?
     let v = aws.read_json(r, "ses ListResourceTenants")?
     Ok(ListResourceTenantsResponse {
-        resource_tenants: ((aws.at(v, "ResourceTenants") ?? json.Null).as_list() ?? []).map(|x| r_resource_tenant_metadata(x)),
+        resource_tenants: ((aws.at(v, "ResourceTenants") ?? json.Null).as_list() ?? []).map(r_resource_tenant_metadata),
         next_token: aws.at(v, "NextToken").map(|x| x.as_str() ?? ""),
     })
 }
@@ -1696,7 +1696,7 @@ pub fn list_suppressed_destinations(c: aws.Client, tenant_name: Option[Str] = No
     let r = c.send(call_list_suppressed_destinations(tenant_name, reasons, start_date, end_date, next_token, page_size))?
     let v = aws.read_json(r, "ses ListSuppressedDestinations")?
     Ok(ListSuppressedDestinationsResponse {
-        suppressed_destination_summaries: ((aws.at(v, "SuppressedDestinationSummaries") ?? json.Null).as_list() ?? []).map(|x| r_suppressed_destination_summary(x)),
+        suppressed_destination_summaries: ((aws.at(v, "SuppressedDestinationSummaries") ?? json.Null).as_list() ?? []).map(r_suppressed_destination_summary),
         next_token: aws.at(v, "NextToken").map(|x| x.as_str() ?? ""),
     })
 }
@@ -1734,7 +1734,7 @@ pub fn list_tags_for_resource(c: aws.Client, resource_arn: Str) -> Result[ListTa
     let r = c.send(call_list_tags_for_resource(resource_arn))?
     let v = aws.read_json(r, "ses ListTagsForResource")?
     Ok(ListTagsForResourceResponse {
-        tags: ((aws.at(v, "Tags") ?? json.Null).as_list() ?? []).map(|x| r_tag(x)),
+        tags: ((aws.at(v, "Tags") ?? json.Null).as_list() ?? []).map(r_tag),
     })
 }
 
@@ -1753,7 +1753,7 @@ pub fn list_tenant_resources(c: aws.Client, tenant_name: Str, filter: List[(Str,
     let r = c.send(call_list_tenant_resources(tenant_name, filter, page_size, next_token))?
     let v = aws.read_json(r, "ses ListTenantResources")?
     Ok(ListTenantResourcesResponse {
-        tenant_resources: ((aws.at(v, "TenantResources") ?? json.Null).as_list() ?? []).map(|x| r_tenant_resource(x)),
+        tenant_resources: ((aws.at(v, "TenantResources") ?? json.Null).as_list() ?? []).map(r_tenant_resource),
         next_token: aws.at(v, "NextToken").map(|x| x.as_str() ?? ""),
     })
 }
@@ -1783,7 +1783,7 @@ pub fn list_tenants(c: aws.Client, filter: List[(Str, Str)] = [], next_token: Op
     let r = c.send(call_list_tenants(filter, next_token, page_size))?
     let v = aws.read_json(r, "ses ListTenants")?
     Ok(ListTenantsResponse {
-        tenants: ((aws.at(v, "Tenants") ?? json.Null).as_list() ?? []).map(|x| r_tenant_info(x)),
+        tenants: ((aws.at(v, "Tenants") ?? json.Null).as_list() ?? []).map(r_tenant_info),
         next_token: aws.at(v, "NextToken").map(|x| x.as_str() ?? ""),
     })
 }
@@ -1902,7 +1902,7 @@ fn call_put_account_suppression_attributes(suppressed_reasons: List[Str], valida
     let q: List[(Str, Str)] = []
     let mut o: List[json.Field] = []
     if !suppressed_reasons.is_empty() {
-        o.push(json.field("SuppressedReasons", json.Arr(suppressed_reasons.map(|x| json.Str(x)))))
+        o.push(json.field("SuppressedReasons", json.Arr(suppressed_reasons.map(json.Str))))
     }
     if let Some(x) = validation_attributes {
         o.push(json.field("ValidationAttributes", w_suppression_validation_attributes(x)))
@@ -2030,7 +2030,7 @@ fn call_put_configuration_set_suppression_options(configuration_set_name: Str, s
         o.push(json.field("SuppressionScope", json.Str(x)))
     }
     if !suppressed_reasons.is_empty() {
-        o.push(json.field("SuppressedReasons", json.Arr(suppressed_reasons.map(|x| json.Str(x)))))
+        o.push(json.field("SuppressedReasons", json.Arr(suppressed_reasons.map(json.Str))))
     }
     if let Some(x) = validation_options {
         o.push(json.field("ValidationOptions", w_suppression_validation_options(x)))
@@ -2147,7 +2147,7 @@ fn call_put_deliverability_dashboard_option(dashboard_enabled: Bool, subscribed_
     let mut o: List[json.Field] = []
     o.push(json.field("DashboardEnabled", json.Bool(dashboard_enabled)))
     if !subscribed_domains.is_empty() {
-        o.push(json.field("SubscribedDomains", json.Arr(subscribed_domains.map(|x| w_domain_deliverability_tracking_option(x)))))
+        o.push(json.field("SubscribedDomains", json.Arr(subscribed_domains.map(w_domain_deliverability_tracking_option))))
     }
     let body = json.stringify(json.Obj(o)).to_bytes()
     let h: List[(Str, Str)] = [("content-type", "application/json")]
@@ -2299,7 +2299,7 @@ fn call_put_tenant_suppression_attributes(tenant_name: Str, suppressed_reasons: 
     let mut o: List[json.Field] = []
     o.push(json.field("TenantName", json.Str(tenant_name)))
     if !suppressed_reasons.is_empty() {
-        o.push(json.field("SuppressedReasons", json.Arr(suppressed_reasons.map(|x| json.Str(x)))))
+        o.push(json.field("SuppressedReasons", json.Arr(suppressed_reasons.map(json.Str))))
     }
     if let Some(x) = suppression_scope {
         o.push(json.field("SuppressionScope", json.Str(x)))
@@ -2318,7 +2318,7 @@ pub fn send_bulk_email(c: aws.Client, default_content: BulkEmailContent, bulk_em
     let r = c.send(call_send_bulk_email(default_content, bulk_email_entries, from_email_address, from_email_address_identity_arn, reply_to_addresses, feedback_forwarding_email_address, feedback_forwarding_email_address_identity_arn, default_email_tags, configuration_set_name, endpoint_id, tenant_name, configuration_overrides))?
     let v = aws.read_json(r, "ses SendBulkEmail")?
     Ok(SendBulkEmailResponse {
-        bulk_email_entry_results: ((aws.at(v, "BulkEmailEntryResults") ?? json.Null).as_list() ?? []).map(|x| r_bulk_email_entry_result(x)),
+        bulk_email_entry_results: ((aws.at(v, "BulkEmailEntryResults") ?? json.Null).as_list() ?? []).map(r_bulk_email_entry_result),
     })
 }
 
@@ -2326,7 +2326,7 @@ fn call_send_bulk_email(default_content: BulkEmailContent, bulk_email_entries: L
     let q: List[(Str, Str)] = []
     let mut o: List[json.Field] = []
     o.push(json.field("DefaultContent", w_bulk_email_content(default_content)))
-    o.push(json.field("BulkEmailEntries", json.Arr(bulk_email_entries.map(|x| w_bulk_email_entry(x)))))
+    o.push(json.field("BulkEmailEntries", json.Arr(bulk_email_entries.map(w_bulk_email_entry))))
     if let Some(x) = from_email_address {
         o.push(json.field("FromEmailAddress", json.Str(x)))
     }
@@ -2334,7 +2334,7 @@ fn call_send_bulk_email(default_content: BulkEmailContent, bulk_email_entries: L
         o.push(json.field("FromEmailAddressIdentityArn", json.Str(x)))
     }
     if !reply_to_addresses.is_empty() {
-        o.push(json.field("ReplyToAddresses", json.Arr(reply_to_addresses.map(|x| json.Str(x)))))
+        o.push(json.field("ReplyToAddresses", json.Arr(reply_to_addresses.map(json.Str))))
     }
     if let Some(x) = feedback_forwarding_email_address {
         o.push(json.field("FeedbackForwardingEmailAddress", json.Str(x)))
@@ -2343,7 +2343,7 @@ fn call_send_bulk_email(default_content: BulkEmailContent, bulk_email_entries: L
         o.push(json.field("FeedbackForwardingEmailAddressIdentityArn", json.Str(x)))
     }
     if !default_email_tags.is_empty() {
-        o.push(json.field("DefaultEmailTags", json.Arr(default_email_tags.map(|x| w_message_tag(x)))))
+        o.push(json.field("DefaultEmailTags", json.Arr(default_email_tags.map(w_message_tag))))
     }
     if let Some(x) = configuration_set_name {
         o.push(json.field("ConfigurationSetName", json.Str(x)))
@@ -2415,7 +2415,7 @@ fn call_send_email(content: EmailContent, from_email_address: Option[Str], from_
         o.push(json.field("Destination", w_destination(x)))
     }
     if !reply_to_addresses.is_empty() {
-        o.push(json.field("ReplyToAddresses", json.Arr(reply_to_addresses.map(|x| json.Str(x)))))
+        o.push(json.field("ReplyToAddresses", json.Arr(reply_to_addresses.map(json.Str))))
     }
     if let Some(x) = feedback_forwarding_email_address {
         o.push(json.field("FeedbackForwardingEmailAddress", json.Str(x)))
@@ -2424,7 +2424,7 @@ fn call_send_email(content: EmailContent, from_email_address: Option[Str], from_
         o.push(json.field("FeedbackForwardingEmailAddressIdentityArn", json.Str(x)))
     }
     if !email_tags.is_empty() {
-        o.push(json.field("EmailTags", json.Arr(email_tags.map(|x| w_message_tag(x)))))
+        o.push(json.field("EmailTags", json.Arr(email_tags.map(w_message_tag))))
     }
     if let Some(x) = configuration_set_name {
         o.push(json.field("ConfigurationSetName", json.Str(x)))
@@ -2458,7 +2458,7 @@ fn call_tag_resource(resource_arn: Str, tags: List[Tag]) -> aws.Call {
     let q: List[(Str, Str)] = []
     let mut o: List[json.Field] = []
     o.push(json.field("ResourceArn", json.Str(resource_arn)))
-    o.push(json.field("Tags", json.Arr(tags.map(|x| w_tag(x)))))
+    o.push(json.field("Tags", json.Arr(tags.map(w_tag))))
     let body = json.stringify(json.Obj(o)).to_bytes()
     let h: List[(Str, Str)] = [("content-type", "application/json")]
     { aws.call("ses", "email", "TagResource", "POST", "/" + "v2" + "/" + "email" + "/" + "tags") with query: q, headers: h, body }
@@ -2553,7 +2553,7 @@ fn call_update_contact(contact_list_name: Str, email_address: Str, topic_prefere
     let q: List[(Str, Str)] = []
     let mut o: List[json.Field] = []
     if !topic_preferences.is_empty() {
-        o.push(json.field("TopicPreferences", json.Arr(topic_preferences.map(|x| w_topic_preference(x)))))
+        o.push(json.field("TopicPreferences", json.Arr(topic_preferences.map(w_topic_preference))))
     }
     if let Some(x) = unsubscribe_all {
         o.push(json.field("UnsubscribeAll", json.Bool(x)))
@@ -2578,7 +2578,7 @@ fn call_update_contact_list(contact_list_name: Str, topics: List[Topic], descrip
     let q: List[(Str, Str)] = []
     let mut o: List[json.Field] = []
     if !topics.is_empty() {
-        o.push(json.field("Topics", json.Arr(topics.map(|x| w_topic(x)))))
+        o.push(json.field("Topics", json.Arr(topics.map(w_topic))))
     }
     if let Some(x) = description {
         o.push(json.field("Description", json.Str(x)))
@@ -4421,20 +4421,20 @@ fn w_bulk_email_entry(v: BulkEmailEntry) -> json.Value {
     let mut o: List[json.Field] = []
     o.push(json.field("Destination", w_destination(v.destination)))
     if !v.replacement_tags.is_empty() {
-        o.push(json.field("ReplacementTags", json.Arr(v.replacement_tags.map(|x| w_message_tag(x)))))
+        o.push(json.field("ReplacementTags", json.Arr(v.replacement_tags.map(w_message_tag))))
     }
     if let Some(x) = v.replacement_email_content {
         o.push(json.field("ReplacementEmailContent", w_replacement_email_content(x)))
     }
     if !v.replacement_headers.is_empty() {
-        o.push(json.field("ReplacementHeaders", json.Arr(v.replacement_headers.map(|x| w_message_header(x)))))
+        o.push(json.field("ReplacementHeaders", json.Arr(v.replacement_headers.map(w_message_header))))
     }
     json.Obj(o)
 }
 
 fn w_cloud_watch_destination(v: CloudWatchDestination) -> json.Value {
     let mut o: List[json.Field] = []
-    o.push(json.field("DimensionConfigurations", json.Arr(v.dimension_configurations.map(|x| w_cloud_watch_dimension_configuration(x)))))
+    o.push(json.field("DimensionConfigurations", json.Arr(v.dimension_configurations.map(w_cloud_watch_dimension_configuration))))
     json.Obj(o)
 }
 
@@ -4507,20 +4507,20 @@ fn w_delivery_options(v: DeliveryOptions) -> json.Value {
 fn w_destination(v: Destination) -> json.Value {
     let mut o: List[json.Field] = []
     if !v.to_addresses.is_empty() {
-        o.push(json.field("ToAddresses", json.Arr(v.to_addresses.map(|x| json.Str(x)))))
+        o.push(json.field("ToAddresses", json.Arr(v.to_addresses.map(json.Str))))
     }
     if !v.cc_addresses.is_empty() {
-        o.push(json.field("CcAddresses", json.Arr(v.cc_addresses.map(|x| json.Str(x)))))
+        o.push(json.field("CcAddresses", json.Arr(v.cc_addresses.map(json.Str))))
     }
     if !v.bcc_addresses.is_empty() {
-        o.push(json.field("BccAddresses", json.Arr(v.bcc_addresses.map(|x| json.Str(x)))))
+        o.push(json.field("BccAddresses", json.Arr(v.bcc_addresses.map(json.Str))))
     }
     json.Obj(o)
 }
 
 fn w_details(v: Details) -> json.Value {
     let mut o: List[json.Field] = []
-    o.push(json.field("RoutesDetails", json.Arr(v.routes_details.map(|x| w_route_details(x)))))
+    o.push(json.field("RoutesDetails", json.Arr(v.routes_details.map(w_route_details))))
     json.Obj(o)
 }
 
@@ -4595,7 +4595,7 @@ fn w_event_destination_definition(v: EventDestinationDefinition) -> json.Value {
         o.push(json.field("Enabled", json.Bool(x)))
     }
     if !v.matching_event_types.is_empty() {
-        o.push(json.field("MatchingEventTypes", json.Arr(v.matching_event_types.map(|x| json.Str(x)))))
+        o.push(json.field("MatchingEventTypes", json.Arr(v.matching_event_types.map(json.Str))))
     }
     if let Some(x) = v.kinesis_firehose_destination {
         o.push(json.field("KinesisFirehoseDestination", w_kinesis_firehose_destination(x)))
@@ -4686,7 +4686,7 @@ fn w_inbox_placement_tracking_option(v: InboxPlacementTrackingOption) -> json.Va
         o.push(json.field("Global", json.Bool(x)))
     }
     if !v.tracked_isps.is_empty() {
-        o.push(json.field("TrackedIsps", json.Arr(v.tracked_isps.map(|x| json.Str(x)))))
+        o.push(json.field("TrackedIsps", json.Arr(v.tracked_isps.map(json.Str))))
     }
     json.Obj(o)
 }
@@ -4723,10 +4723,10 @@ fn w_message(v: Message) -> json.Value {
     o.push(json.field("Subject", w_content(v.subject)))
     o.push(json.field("Body", w_body(v.body)))
     if !v.headers.is_empty() {
-        o.push(json.field("Headers", json.Arr(v.headers.map(|x| w_message_header(x)))))
+        o.push(json.field("Headers", json.Arr(v.headers.map(w_message_header))))
     }
     if !v.attachments.is_empty() {
-        o.push(json.field("Attachments", json.Arr(v.attachments.map(|x| w_attachment(x)))))
+        o.push(json.field("Attachments", json.Arr(v.attachments.map(w_attachment))))
     }
     json.Obj(o)
 }
@@ -4766,16 +4766,16 @@ fn w_message_insights_filters(v: MessageInsightsFilters) -> json.Value {
         o.push(json.field("Subject", json.Arr(v.subject.map(|x| json.Str(x.reveal())))))
     }
     if !v.isp.is_empty() {
-        o.push(json.field("Isp", json.Arr(v.isp.map(|x| json.Str(x)))))
+        o.push(json.field("Isp", json.Arr(v.isp.map(json.Str))))
     }
     if !v.tenant_name.is_empty() {
-        o.push(json.field("TenantName", json.Arr(v.tenant_name.map(|x| json.Str(x)))))
+        o.push(json.field("TenantName", json.Arr(v.tenant_name.map(json.Str))))
     }
     if !v.last_delivery_event.is_empty() {
-        o.push(json.field("LastDeliveryEvent", json.Arr(v.last_delivery_event.map(|x| json.Str(x)))))
+        o.push(json.field("LastDeliveryEvent", json.Arr(v.last_delivery_event.map(json.Str))))
     }
     if !v.last_engagement_event.is_empty() {
-        o.push(json.field("LastEngagementEvent", json.Arr(v.last_engagement_event.map(|x| json.Str(x)))))
+        o.push(json.field("LastEngagementEvent", json.Arr(v.last_engagement_event.map(json.Str))))
     }
     json.Obj(o)
 }
@@ -4797,9 +4797,9 @@ fn w_message_tag(v: MessageTag) -> json.Value {
 
 fn w_metrics_data_source(v: MetricsDataSource) -> json.Value {
     let mut o: List[json.Field] = []
-    o.push(json.field("Dimensions", json.Obj(v.dimensions.entries().map(|x| json.field(x.0, json.Arr(x.1.map(|x| json.Str(x))))))))
+    o.push(json.field("Dimensions", json.Obj(v.dimensions.entries().map(|x| json.field(x.0, json.Arr(x.1.map(json.Str)))))))
     o.push(json.field("Namespace", json.Str(v.namespace)))
-    o.push(json.field("Metrics", json.Arr(v.metrics.map(|x| w_export_metric(x)))))
+    o.push(json.field("Metrics", json.Arr(v.metrics.map(w_export_metric))))
     o.push(json.field("StartDate", aws.from_when(v.start_date)))
     o.push(json.field("EndDate", aws.from_when(v.end_date)))
     json.Obj(o)
@@ -4906,7 +4906,7 @@ fn w_suppression_list_destination(v: SuppressionListDestination) -> json.Value {
 fn w_suppression_options(v: SuppressionOptions) -> json.Value {
     let mut o: List[json.Field] = []
     if !v.suppressed_reasons.is_empty() {
-        o.push(json.field("SuppressedReasons", json.Arr(v.suppressed_reasons.map(|x| json.Str(x)))))
+        o.push(json.field("SuppressedReasons", json.Arr(v.suppressed_reasons.map(json.Str))))
     }
     if let Some(x) = v.suppression_scope {
         o.push(json.field("SuppressionScope", json.Str(x)))
@@ -4951,10 +4951,10 @@ fn w_template(v: TemplateItem) -> json.Value {
         o.push(json.field("TemplateData", json.Str(x)))
     }
     if !v.headers.is_empty() {
-        o.push(json.field("Headers", json.Arr(v.headers.map(|x| w_message_header(x)))))
+        o.push(json.field("Headers", json.Arr(v.headers.map(w_message_header))))
     }
     if !v.attachments.is_empty() {
-        o.push(json.field("Attachments", json.Arr(v.attachments.map(|x| w_attachment(x)))))
+        o.push(json.field("Attachments", json.Arr(v.attachments.map(w_attachment))))
     }
     json.Obj(o)
 }
@@ -4962,7 +4962,7 @@ fn w_template(v: TemplateItem) -> json.Value {
 fn w_tenant_suppression_attributes(v: TenantSuppressionAttributes) -> json.Value {
     let mut o: List[json.Field] = []
     if !v.suppressed_reasons.is_empty() {
-        o.push(json.field("SuppressedReasons", json.Arr(v.suppressed_reasons.map(|x| json.Str(x)))))
+        o.push(json.field("SuppressedReasons", json.Arr(v.suppressed_reasons.map(json.Str))))
     }
     if let Some(x) = v.suppression_scope {
         o.push(json.field("SuppressionScope", json.Str(x)))
@@ -5049,7 +5049,7 @@ fn r_account_details(v: json.Value) -> AccountDetails {
         contact_language: aws.at(v, "ContactLanguage").map(|x| x.as_str() ?? ""),
         use_case_description: aws.at(v, "UseCaseDescription").map(|x| secret.hide(x.as_str() ?? "")),
         additional_contact_email_addresses: ((aws.at(v, "AdditionalContactEmailAddresses") ?? json.Null).as_list() ?? []).map(|x| secret.hide(x.as_str() ?? "")),
-        review_details: aws.at(v, "ReviewDetails").map(|x| r_review_details(x)),
+        review_details: aws.at(v, "ReviewDetails").map(r_review_details),
     }
 }
 
@@ -5062,7 +5062,7 @@ fn r_archiving_options(v: json.Value) -> ArchivingOptions {
 fn r_blacklist_entry(v: json.Value) -> BlacklistEntry {
     BlacklistEntry {
         rbl_name: aws.at(v, "RblName").map(|x| x.as_str() ?? ""),
-        listing_time: aws.at(v, "ListingTime").map(|x| aws.when(x)),
+        listing_time: aws.at(v, "ListingTime").map(aws.when),
         description: aws.at(v, "Description").map(|x| x.as_str() ?? ""),
     }
 }
@@ -5085,7 +5085,7 @@ fn r_bulk_email_entry_result(v: json.Value) -> BulkEmailEntryResult {
 
 fn r_cloud_watch_destination(v: json.Value) -> CloudWatchDestination {
     CloudWatchDestination {
-        dimension_configurations: ((aws.at(v, "DimensionConfigurations") ?? json.Null).as_list() ?? []).map(|x| r_cloud_watch_dimension_configuration(x)),
+        dimension_configurations: ((aws.at(v, "DimensionConfigurations") ?? json.Null).as_list() ?? []).map(r_cloud_watch_dimension_configuration),
     }
 }
 
@@ -5107,17 +5107,17 @@ fn r_complaint(v: json.Value) -> Complaint {
 fn r_contact(v: json.Value) -> Contact {
     Contact {
         email_address: aws.at(v, "EmailAddress").map(|x| x.as_str() ?? ""),
-        topic_preferences: ((aws.at(v, "TopicPreferences") ?? json.Null).as_list() ?? []).map(|x| r_topic_preference(x)),
-        topic_default_preferences: ((aws.at(v, "TopicDefaultPreferences") ?? json.Null).as_list() ?? []).map(|x| r_topic_preference(x)),
+        topic_preferences: ((aws.at(v, "TopicPreferences") ?? json.Null).as_list() ?? []).map(r_topic_preference),
+        topic_default_preferences: ((aws.at(v, "TopicDefaultPreferences") ?? json.Null).as_list() ?? []).map(r_topic_preference),
         unsubscribe_all: aws.at(v, "UnsubscribeAll").map(|x| x.as_bool() ?? false),
-        last_updated_timestamp: aws.at(v, "LastUpdatedTimestamp").map(|x| aws.when(x)),
+        last_updated_timestamp: aws.at(v, "LastUpdatedTimestamp").map(aws.when),
     }
 }
 
 fn r_contact_list(v: json.Value) -> ContactList {
     ContactList {
         contact_list_name: aws.at(v, "ContactListName").map(|x| x.as_str() ?? ""),
-        last_updated_timestamp: aws.at(v, "LastUpdatedTimestamp").map(|x| aws.when(x)),
+        last_updated_timestamp: aws.at(v, "LastUpdatedTimestamp").map(aws.when),
     }
 }
 
@@ -5140,9 +5140,9 @@ fn r_custom_verification_email_template_metadata(v: json.Value) -> CustomVerific
 
 fn r_daily_volume(v: json.Value) -> DailyVolume {
     DailyVolume {
-        start_date: aws.at(v, "StartDate").map(|x| aws.when(x)),
-        volume_statistics: aws.at(v, "VolumeStatistics").map(|x| r_volume_statistics(x)),
-        domain_isp_placements: ((aws.at(v, "DomainIspPlacements") ?? json.Null).as_list() ?? []).map(|x| r_domain_isp_placement(x)),
+        start_date: aws.at(v, "StartDate").map(aws.when),
+        volume_statistics: aws.at(v, "VolumeStatistics").map(r_volume_statistics),
+        domain_isp_placements: ((aws.at(v, "DomainIspPlacements") ?? json.Null).as_list() ?? []).map(r_domain_isp_placement),
     }
 }
 
@@ -5184,7 +5184,7 @@ fn r_deliverability_test_report(v: json.Value) -> DeliverabilityTestReport {
         report_name: aws.at(v, "ReportName").map(|x| x.as_str() ?? ""),
         subject: aws.at(v, "Subject").map(|x| x.as_str() ?? ""),
         from_email_address: aws.at(v, "FromEmailAddress").map(|x| x.as_str() ?? ""),
-        create_date: aws.at(v, "CreateDate").map(|x| aws.when(x)),
+        create_date: aws.at(v, "CreateDate").map(aws.when),
         deliverability_test_status: aws.at(v, "DeliverabilityTestStatus").map(|x| x.as_str() ?? ""),
     }
 }
@@ -5206,7 +5206,7 @@ fn r_dkim_attributes(v: json.Value) -> DkimAttributes {
         signing_attributes_origin: aws.at(v, "SigningAttributesOrigin").map(|x| x.as_str() ?? ""),
         next_signing_key_length: aws.at(v, "NextSigningKeyLength").map(|x| x.as_str() ?? ""),
         current_signing_key_length: aws.at(v, "CurrentSigningKeyLength").map(|x| x.as_str() ?? ""),
-        last_key_generation_timestamp: aws.at(v, "LastKeyGenerationTimestamp").map(|x| aws.when(x)),
+        last_key_generation_timestamp: aws.at(v, "LastKeyGenerationTimestamp").map(aws.when),
     }
 }
 
@@ -5217,8 +5217,8 @@ fn r_domain_deliverability_campaign(v: json.Value) -> DomainDeliverabilityCampai
         subject: aws.at(v, "Subject").map(|x| x.as_str() ?? ""),
         from_address: aws.at(v, "FromAddress").map(|x| x.as_str() ?? ""),
         sending_ips: ((aws.at(v, "SendingIps") ?? json.Null).as_list() ?? []).map(|x| x.as_str() ?? ""),
-        first_seen_date_time: aws.at(v, "FirstSeenDateTime").map(|x| aws.when(x)),
-        last_seen_date_time: aws.at(v, "LastSeenDateTime").map(|x| aws.when(x)),
+        first_seen_date_time: aws.at(v, "FirstSeenDateTime").map(aws.when),
+        last_seen_date_time: aws.at(v, "LastSeenDateTime").map(aws.when),
         inbox_count: aws.at(v, "InboxCount").map(|x| x.as_int() ?? 0),
         spam_count: aws.at(v, "SpamCount").map(|x| x.as_int() ?? 0),
         read_rate: aws.at(v, "ReadRate").map(|x| x.as_num() ?? 0.0),
@@ -5232,8 +5232,8 @@ fn r_domain_deliverability_campaign(v: json.Value) -> DomainDeliverabilityCampai
 fn r_domain_deliverability_tracking_option(v: json.Value) -> DomainDeliverabilityTrackingOption {
     DomainDeliverabilityTrackingOption {
         domain: aws.at(v, "Domain").map(|x| x.as_str() ?? ""),
-        subscription_start_date: aws.at(v, "SubscriptionStartDate").map(|x| aws.when(x)),
-        inbox_placement_tracking_option: aws.at(v, "InboxPlacementTrackingOption").map(|x| r_inbox_placement_tracking_option(x)),
+        subscription_start_date: aws.at(v, "SubscriptionStartDate").map(aws.when),
+        inbox_placement_tracking_option: aws.at(v, "InboxPlacementTrackingOption").map(r_inbox_placement_tracking_option),
     }
 }
 
@@ -5249,12 +5249,12 @@ fn r_domain_isp_placement(v: json.Value) -> DomainIspPlacement {
 
 fn r_email_address_insights_mailbox_evaluations(v: json.Value) -> EmailAddressInsightsMailboxEvaluations {
     EmailAddressInsightsMailboxEvaluations {
-        has_valid_syntax: aws.at(v, "HasValidSyntax").map(|x| r_email_address_insights_verdict(x)),
-        has_valid_dns_records: aws.at(v, "HasValidDnsRecords").map(|x| r_email_address_insights_verdict(x)),
-        mailbox_exists: aws.at(v, "MailboxExists").map(|x| r_email_address_insights_verdict(x)),
-        is_role_address: aws.at(v, "IsRoleAddress").map(|x| r_email_address_insights_verdict(x)),
-        is_disposable: aws.at(v, "IsDisposable").map(|x| r_email_address_insights_verdict(x)),
-        is_random_input: aws.at(v, "IsRandomInput").map(|x| r_email_address_insights_verdict(x)),
+        has_valid_syntax: aws.at(v, "HasValidSyntax").map(r_email_address_insights_verdict),
+        has_valid_dns_records: aws.at(v, "HasValidDnsRecords").map(r_email_address_insights_verdict),
+        mailbox_exists: aws.at(v, "MailboxExists").map(r_email_address_insights_verdict),
+        is_role_address: aws.at(v, "IsRoleAddress").map(r_email_address_insights_verdict),
+        is_disposable: aws.at(v, "IsDisposable").map(r_email_address_insights_verdict),
+        is_random_input: aws.at(v, "IsRandomInput").map(r_email_address_insights_verdict),
     }
 }
 
@@ -5268,7 +5268,7 @@ fn r_email_insights(v: json.Value) -> EmailInsights {
     EmailInsights {
         destination: aws.at(v, "Destination").map(|x| secret.hide(x.as_str() ?? "")),
         isp: aws.at(v, "Isp").map(|x| x.as_str() ?? ""),
-        events: ((aws.at(v, "Events") ?? json.Null).as_list() ?? []).map(|x| r_insights_event(x)),
+        events: ((aws.at(v, "Events") ?? json.Null).as_list() ?? []).map(r_insights_event),
     }
 }
 
@@ -5283,7 +5283,7 @@ fn r_email_template_content(v: json.Value) -> EmailTemplateContent {
 fn r_email_template_metadata(v: json.Value) -> EmailTemplateMetadata {
     EmailTemplateMetadata {
         template_name: aws.at(v, "TemplateName").map(|x| x.as_str() ?? ""),
-        created_timestamp: aws.at(v, "CreatedTimestamp").map(|x| aws.when(x)),
+        created_timestamp: aws.at(v, "CreatedTimestamp").map(aws.when),
     }
 }
 
@@ -5298,25 +5298,25 @@ fn r_event_destination(v: json.Value) -> EventDestination {
         name: (aws.at(v, "Name") ?? json.Null).as_str() ?? "",
         enabled: aws.at(v, "Enabled").map(|x| x.as_bool() ?? false),
         matching_event_types: ((aws.at(v, "MatchingEventTypes") ?? json.Null).as_list() ?? []).map(|x| x.as_str() ?? ""),
-        kinesis_firehose_destination: aws.at(v, "KinesisFirehoseDestination").map(|x| r_kinesis_firehose_destination(x)),
-        cloud_watch_destination: aws.at(v, "CloudWatchDestination").map(|x| r_cloud_watch_destination(x)),
-        sns_destination: aws.at(v, "SnsDestination").map(|x| r_sns_destination(x)),
-        event_bridge_destination: aws.at(v, "EventBridgeDestination").map(|x| r_event_bridge_destination(x)),
-        pinpoint_destination: aws.at(v, "PinpointDestination").map(|x| r_pinpoint_destination(x)),
+        kinesis_firehose_destination: aws.at(v, "KinesisFirehoseDestination").map(r_kinesis_firehose_destination),
+        cloud_watch_destination: aws.at(v, "CloudWatchDestination").map(r_cloud_watch_destination),
+        sns_destination: aws.at(v, "SnsDestination").map(r_sns_destination),
+        event_bridge_destination: aws.at(v, "EventBridgeDestination").map(r_event_bridge_destination),
+        pinpoint_destination: aws.at(v, "PinpointDestination").map(r_pinpoint_destination),
     }
 }
 
 fn r_event_details(v: json.Value) -> EventDetails {
     EventDetails {
-        bounce: aws.at(v, "Bounce").map(|x| r_bounce(x)),
-        complaint: aws.at(v, "Complaint").map(|x| r_complaint(x)),
+        bounce: aws.at(v, "Bounce").map(r_bounce),
+        complaint: aws.at(v, "Complaint").map(r_complaint),
     }
 }
 
 fn r_export_data_source(v: json.Value) -> ExportDataSource {
     ExportDataSource {
-        metrics_data_source: aws.at(v, "MetricsDataSource").map(|x| r_metrics_data_source(x)),
-        message_insights_data_source: aws.at(v, "MessageInsightsDataSource").map(|x| r_message_insights_data_source(x)),
+        metrics_data_source: aws.at(v, "MetricsDataSource").map(r_metrics_data_source),
+        message_insights_data_source: aws.at(v, "MessageInsightsDataSource").map(r_message_insights_data_source),
     }
 }
 
@@ -5332,8 +5332,8 @@ fn r_export_job_summary(v: json.Value) -> ExportJobSummary {
         job_id: aws.at(v, "JobId").map(|x| x.as_str() ?? ""),
         export_source_type: aws.at(v, "ExportSourceType").map(|x| x.as_str() ?? ""),
         job_status: aws.at(v, "JobStatus").map(|x| x.as_str() ?? ""),
-        created_timestamp: aws.at(v, "CreatedTimestamp").map(|x| aws.when(x)),
-        completed_timestamp: aws.at(v, "CompletedTimestamp").map(|x| aws.when(x)),
+        created_timestamp: aws.at(v, "CreatedTimestamp").map(aws.when),
+        completed_timestamp: aws.at(v, "CompletedTimestamp").map(aws.when),
     }
 }
 
@@ -5375,7 +5375,7 @@ fn r_identity_certificate(v: json.Value) -> IdentityCertificate {
         from_address: aws.at(v, "FromAddress").map(|x| x.as_str() ?? ""),
         status: aws.at(v, "Status").map(|x| x.as_str() ?? ""),
         certificate_arn: aws.at(v, "CertificateArn").map(|x| x.as_str() ?? ""),
-        certificate_expiry_time: aws.at(v, "CertificateExpiryTime").map(|x| aws.when(x)),
+        certificate_expiry_time: aws.at(v, "CertificateExpiryTime").map(aws.when),
     }
 }
 
@@ -5397,17 +5397,17 @@ fn r_import_data_source(v: json.Value) -> ImportDataSource {
 
 fn r_import_destination(v: json.Value) -> ImportDestination {
     ImportDestination {
-        suppression_list_destination: aws.at(v, "SuppressionListDestination").map(|x| r_suppression_list_destination(x)),
-        contact_list_destination: aws.at(v, "ContactListDestination").map(|x| r_contact_list_destination(x)),
+        suppression_list_destination: aws.at(v, "SuppressionListDestination").map(r_suppression_list_destination),
+        contact_list_destination: aws.at(v, "ContactListDestination").map(r_contact_list_destination),
     }
 }
 
 fn r_import_job_summary(v: json.Value) -> ImportJobSummary {
     ImportJobSummary {
         job_id: aws.at(v, "JobId").map(|x| x.as_str() ?? ""),
-        import_destination: aws.at(v, "ImportDestination").map(|x| r_import_destination(x)),
+        import_destination: aws.at(v, "ImportDestination").map(r_import_destination),
         job_status: aws.at(v, "JobStatus").map(|x| x.as_str() ?? ""),
-        created_timestamp: aws.at(v, "CreatedTimestamp").map(|x| aws.when(x)),
+        created_timestamp: aws.at(v, "CreatedTimestamp").map(aws.when),
         processed_records_count: aws.at(v, "ProcessedRecordsCount").map(|x| x.as_int() ?? 0),
         failed_records_count: aws.at(v, "FailedRecordsCount").map(|x| x.as_int() ?? 0),
     }
@@ -5422,16 +5422,16 @@ fn r_inbox_placement_tracking_option(v: json.Value) -> InboxPlacementTrackingOpt
 
 fn r_insights_event(v: json.Value) -> InsightsEvent {
     InsightsEvent {
-        timestamp: aws.at(v, "Timestamp").map(|x| aws.when(x)),
+        timestamp: aws.at(v, "Timestamp").map(aws.when),
         type_: aws.at(v, "Type").map(|x| x.as_str() ?? ""),
-        details: aws.at(v, "Details").map(|x| r_event_details(x)),
+        details: aws.at(v, "Details").map(r_event_details),
     }
 }
 
 fn r_isp_placement(v: json.Value) -> IspPlacement {
     IspPlacement {
         isp_name: aws.at(v, "IspName").map(|x| x.as_str() ?? ""),
-        placement_statistics: aws.at(v, "PlacementStatistics").map(|x| r_placement_statistics(x)),
+        placement_statistics: aws.at(v, "PlacementStatistics").map(r_placement_statistics),
     }
 }
 
@@ -5452,8 +5452,8 @@ fn r_mail_from_attributes(v: json.Value) -> MailFromAttributes {
 
 fn r_mailbox_validation(v: json.Value) -> MailboxValidation {
     MailboxValidation {
-        is_valid: aws.at(v, "IsValid").map(|x| r_email_address_insights_verdict(x)),
-        evaluations: aws.at(v, "Evaluations").map(|x| r_email_address_insights_mailbox_evaluations(x)),
+        is_valid: aws.at(v, "IsValid").map(r_email_address_insights_verdict),
+        evaluations: aws.at(v, "Evaluations").map(r_email_address_insights_mailbox_evaluations),
     }
 }
 
@@ -5461,8 +5461,8 @@ fn r_message_insights_data_source(v: json.Value) -> MessageInsightsDataSource {
     MessageInsightsDataSource {
         start_date: aws.when(aws.at(v, "StartDate") ?? json.Null),
         end_date: aws.when(aws.at(v, "EndDate") ?? json.Null),
-        include: aws.at(v, "Include").map(|x| r_message_insights_filters(x)),
-        exclude: aws.at(v, "Exclude").map(|x| r_message_insights_filters(x)),
+        include: aws.at(v, "Include").map(r_message_insights_filters),
+        exclude: aws.at(v, "Exclude").map(r_message_insights_filters),
         max_results: aws.at(v, "MaxResults").map(|x| x.as_int() ?? 0),
     }
 }
@@ -5481,7 +5481,7 @@ fn r_message_insights_filters(v: json.Value) -> MessageInsightsFilters {
 
 fn r_message_security_options(v: json.Value) -> MessageSecurityOptions {
     MessageSecurityOptions {
-        signing_scheme: aws.at(v, "SigningScheme").map(|x| r_signing_scheme(x)),
+        signing_scheme: aws.at(v, "SigningScheme").map(r_signing_scheme),
     }
 }
 
@@ -5503,7 +5503,7 @@ fn r_metric_data_error(v: json.Value) -> MetricDataError {
 fn r_metric_data_result(v: json.Value) -> MetricDataResult {
     MetricDataResult {
         id: aws.at(v, "Id").map(|x| x.as_str() ?? ""),
-        timestamps: ((aws.at(v, "Timestamps") ?? json.Null).as_list() ?? []).map(|x| aws.when(x)),
+        timestamps: ((aws.at(v, "Timestamps") ?? json.Null).as_list() ?? []).map(aws.when),
         values: ((aws.at(v, "Values") ?? json.Null).as_list() ?? []).map(|x| x.as_int() ?? 0),
     }
 }
@@ -5512,7 +5512,7 @@ fn r_metrics_data_source(v: json.Value) -> MetricsDataSource {
     MetricsDataSource {
         dimensions: map(aws.fields(aws.at(v, "Dimensions") ?? json.Null).map(|x| (x.0, (x.1.as_list() ?? []).map(|x| x.as_str() ?? "")))),
         namespace: (aws.at(v, "Namespace") ?? json.Null).as_str() ?? "",
-        metrics: ((aws.at(v, "Metrics") ?? json.Null).as_list() ?? []).map(|x| r_export_metric(x)),
+        metrics: ((aws.at(v, "Metrics") ?? json.Null).as_list() ?? []).map(r_export_metric),
         start_date: aws.when(aws.at(v, "StartDate") ?? json.Null),
         end_date: aws.when(aws.at(v, "EndDate") ?? json.Null),
     }
@@ -5524,16 +5524,16 @@ fn r_multi_region_endpoint(v: json.Value) -> MultiRegionEndpoint {
         status: aws.at(v, "Status").map(|x| x.as_str() ?? ""),
         endpoint_id: aws.at(v, "EndpointId").map(|x| x.as_str() ?? ""),
         regions: ((aws.at(v, "Regions") ?? json.Null).as_list() ?? []).map(|x| x.as_str() ?? ""),
-        created_timestamp: aws.at(v, "CreatedTimestamp").map(|x| aws.when(x)),
-        last_updated_timestamp: aws.at(v, "LastUpdatedTimestamp").map(|x| aws.when(x)),
+        created_timestamp: aws.at(v, "CreatedTimestamp").map(aws.when),
+        last_updated_timestamp: aws.at(v, "LastUpdatedTimestamp").map(aws.when),
     }
 }
 
 fn r_overall_volume(v: json.Value) -> OverallVolume {
     OverallVolume {
-        volume_statistics: aws.at(v, "VolumeStatistics").map(|x| r_volume_statistics(x)),
+        volume_statistics: aws.at(v, "VolumeStatistics").map(r_volume_statistics),
         read_rate_percent: aws.at(v, "ReadRatePercent").map(|x| x.as_num() ?? 0.0),
-        domain_isp_placements: ((aws.at(v, "DomainIspPlacements") ?? json.Null).as_list() ?? []).map(|x| r_domain_isp_placement(x)),
+        domain_isp_placements: ((aws.at(v, "DomainIspPlacements") ?? json.Null).as_list() ?? []).map(r_domain_isp_placement),
     }
 }
 
@@ -5566,8 +5566,8 @@ fn r_recommendation(v: json.Value) -> Recommendation {
         type_: aws.at(v, "Type").map(|x| x.as_str() ?? ""),
         description: aws.at(v, "Description").map(|x| x.as_str() ?? ""),
         status: aws.at(v, "Status").map(|x| x.as_str() ?? ""),
-        created_timestamp: aws.at(v, "CreatedTimestamp").map(|x| aws.when(x)),
-        last_updated_timestamp: aws.at(v, "LastUpdatedTimestamp").map(|x| aws.when(x)),
+        created_timestamp: aws.at(v, "CreatedTimestamp").map(aws.when),
+        last_updated_timestamp: aws.at(v, "LastUpdatedTimestamp").map(aws.when),
         impact: aws.at(v, "Impact").map(|x| x.as_str() ?? ""),
     }
 }
@@ -5577,8 +5577,8 @@ fn r_reputation_entity(v: json.Value) -> ReputationEntity {
         reputation_entity_reference: aws.at(v, "ReputationEntityReference").map(|x| x.as_str() ?? ""),
         reputation_entity_type: aws.at(v, "ReputationEntityType").map(|x| x.as_str() ?? ""),
         reputation_management_policy: aws.at(v, "ReputationManagementPolicy").map(|x| x.as_str() ?? ""),
-        customer_managed_status: aws.at(v, "CustomerManagedStatus").map(|x| r_status_record(x)),
-        aws_ses_managed_status: aws.at(v, "AwsSesManagedStatus").map(|x| r_status_record(x)),
+        customer_managed_status: aws.at(v, "CustomerManagedStatus").map(r_status_record),
+        aws_ses_managed_status: aws.at(v, "AwsSesManagedStatus").map(r_status_record),
         sending_status_aggregate: aws.at(v, "SendingStatusAggregate").map(|x| x.as_str() ?? ""),
         reputation_impact: aws.at(v, "ReputationImpact").map(|x| x.as_str() ?? ""),
     }
@@ -5587,7 +5587,7 @@ fn r_reputation_entity(v: json.Value) -> ReputationEntity {
 fn r_reputation_options(v: json.Value) -> ReputationOptions {
     ReputationOptions {
         reputation_metrics_enabled: aws.at(v, "ReputationMetricsEnabled").map(|x| x.as_bool() ?? false),
-        last_fresh_start: aws.at(v, "LastFreshStart").map(|x| aws.when(x)),
+        last_fresh_start: aws.at(v, "LastFreshStart").map(aws.when),
     }
 }
 
@@ -5596,7 +5596,7 @@ fn r_resource_tenant_metadata(v: json.Value) -> ResourceTenantMetadata {
         tenant_name: aws.at(v, "TenantName").map(|x| x.as_str() ?? ""),
         tenant_id: aws.at(v, "TenantId").map(|x| x.as_str() ?? ""),
         resource_arn: aws.at(v, "ResourceArn").map(|x| x.as_str() ?? ""),
-        associated_timestamp: aws.at(v, "AssociatedTimestamp").map(|x| aws.when(x)),
+        associated_timestamp: aws.at(v, "AssociatedTimestamp").map(aws.when),
     }
 }
 
@@ -5662,7 +5662,7 @@ fn r_status_record(v: json.Value) -> StatusRecord {
     StatusRecord {
         status: aws.at(v, "Status").map(|x| x.as_str() ?? ""),
         cause: aws.at(v, "Cause").map(|x| x.as_str() ?? ""),
-        last_updated_timestamp: aws.at(v, "LastUpdatedTimestamp").map(|x| aws.when(x)),
+        last_updated_timestamp: aws.at(v, "LastUpdatedTimestamp").map(aws.when),
     }
 }
 
@@ -5671,7 +5671,7 @@ fn r_suppressed_destination(v: json.Value) -> SuppressedDestination {
         email_address: (aws.at(v, "EmailAddress") ?? json.Null).as_str() ?? "",
         reason: (aws.at(v, "Reason") ?? json.Null).as_str() ?? "",
         last_update_time: aws.when(aws.at(v, "LastUpdateTime") ?? json.Null),
-        attributes: aws.at(v, "Attributes").map(|x| r_suppressed_destination_attributes(x)),
+        attributes: aws.at(v, "Attributes").map(r_suppressed_destination_attributes),
         tenant_name: aws.at(v, "TenantName").map(|x| x.as_str() ?? ""),
     }
 }
@@ -5694,14 +5694,14 @@ fn r_suppressed_destination_summary(v: json.Value) -> SuppressedDestinationSumma
 fn r_suppression_attributes(v: json.Value) -> SuppressionAttributes {
     SuppressionAttributes {
         suppressed_reasons: ((aws.at(v, "SuppressedReasons") ?? json.Null).as_list() ?? []).map(|x| x.as_str() ?? ""),
-        validation_attributes: aws.at(v, "ValidationAttributes").map(|x| r_suppression_validation_attributes(x)),
+        validation_attributes: aws.at(v, "ValidationAttributes").map(r_suppression_validation_attributes),
     }
 }
 
 fn r_suppression_condition_threshold(v: json.Value) -> SuppressionConditionThreshold {
     SuppressionConditionThreshold {
         condition_threshold_enabled: (aws.at(v, "ConditionThresholdEnabled") ?? json.Null).as_str() ?? "",
-        overall_confidence_threshold: aws.at(v, "OverallConfidenceThreshold").map(|x| r_suppression_confidence_threshold(x)),
+        overall_confidence_threshold: aws.at(v, "OverallConfidenceThreshold").map(r_suppression_confidence_threshold),
     }
 }
 
@@ -5721,7 +5721,7 @@ fn r_suppression_options(v: json.Value) -> SuppressionOptions {
     SuppressionOptions {
         suppressed_reasons: ((aws.at(v, "SuppressedReasons") ?? json.Null).as_list() ?? []).map(|x| x.as_str() ?? ""),
         suppression_scope: aws.at(v, "SuppressionScope").map(|x| x.as_str() ?? ""),
-        validation_options: aws.at(v, "ValidationOptions").map(|x| r_suppression_validation_options(x)),
+        validation_options: aws.at(v, "ValidationOptions").map(r_suppression_validation_options),
     }
 }
 
@@ -5749,10 +5749,10 @@ fn r_tenant(v: json.Value) -> Tenant {
         tenant_name: aws.at(v, "TenantName").map(|x| x.as_str() ?? ""),
         tenant_id: aws.at(v, "TenantId").map(|x| x.as_str() ?? ""),
         tenant_arn: aws.at(v, "TenantArn").map(|x| x.as_str() ?? ""),
-        created_timestamp: aws.at(v, "CreatedTimestamp").map(|x| aws.when(x)),
-        tags: ((aws.at(v, "Tags") ?? json.Null).as_list() ?? []).map(|x| r_tag(x)),
+        created_timestamp: aws.at(v, "CreatedTimestamp").map(aws.when),
+        tags: ((aws.at(v, "Tags") ?? json.Null).as_list() ?? []).map(r_tag),
         sending_status: aws.at(v, "SendingStatus").map(|x| x.as_str() ?? ""),
-        suppression_attributes: aws.at(v, "SuppressionAttributes").map(|x| r_tenant_suppression_attributes(x)),
+        suppression_attributes: aws.at(v, "SuppressionAttributes").map(r_tenant_suppression_attributes),
     }
 }
 
@@ -5761,7 +5761,7 @@ fn r_tenant_info(v: json.Value) -> TenantInfo {
         tenant_name: aws.at(v, "TenantName").map(|x| x.as_str() ?? ""),
         tenant_id: aws.at(v, "TenantId").map(|x| x.as_str() ?? ""),
         tenant_arn: aws.at(v, "TenantArn").map(|x| x.as_str() ?? ""),
-        created_timestamp: aws.at(v, "CreatedTimestamp").map(|x| aws.when(x)),
+        created_timestamp: aws.at(v, "CreatedTimestamp").map(aws.when),
         sending_status: aws.at(v, "SendingStatus").map(|x| x.as_str() ?? ""),
     }
 }
@@ -5806,24 +5806,24 @@ fn r_tracking_options(v: json.Value) -> TrackingOptions {
 fn r_vdm_attributes(v: json.Value) -> VdmAttributes {
     VdmAttributes {
         vdm_enabled: (aws.at(v, "VdmEnabled") ?? json.Null).as_str() ?? "",
-        dashboard_attributes: aws.at(v, "DashboardAttributes").map(|x| r_dashboard_attributes(x)),
-        guardian_attributes: aws.at(v, "GuardianAttributes").map(|x| r_guardian_attributes(x)),
+        dashboard_attributes: aws.at(v, "DashboardAttributes").map(r_dashboard_attributes),
+        guardian_attributes: aws.at(v, "GuardianAttributes").map(r_guardian_attributes),
     }
 }
 
 fn r_vdm_options(v: json.Value) -> VdmOptions {
     VdmOptions {
-        dashboard_options: aws.at(v, "DashboardOptions").map(|x| r_dashboard_options(x)),
-        guardian_options: aws.at(v, "GuardianOptions").map(|x| r_guardian_options(x)),
+        dashboard_options: aws.at(v, "DashboardOptions").map(r_dashboard_options),
+        guardian_options: aws.at(v, "GuardianOptions").map(r_guardian_options),
     }
 }
 
 fn r_verification_info(v: json.Value) -> VerificationInfo {
     VerificationInfo {
-        last_checked_timestamp: aws.at(v, "LastCheckedTimestamp").map(|x| aws.when(x)),
-        last_success_timestamp: aws.at(v, "LastSuccessTimestamp").map(|x| aws.when(x)),
+        last_checked_timestamp: aws.at(v, "LastCheckedTimestamp").map(aws.when),
+        last_success_timestamp: aws.at(v, "LastSuccessTimestamp").map(aws.when),
         error_type: aws.at(v, "ErrorType").map(|x| x.as_str() ?? ""),
-        soa_record: aws.at(v, "SOARecord").map(|x| r_soa_record(x)),
+        soa_record: aws.at(v, "SOARecord").map(r_soa_record),
     }
 }
 

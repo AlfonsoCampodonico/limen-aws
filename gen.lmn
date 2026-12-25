@@ -15,6 +15,7 @@
 //   blob        Bytes
 //   sensitive   secret.Secret, which does not print
 use json
+use text
 
 struct Gen {
     shapes: Map[Str, json.Value],
@@ -387,7 +388,7 @@ fn json_out(self: Gen, id: Str, e: Str) -> Str {
         "double" => "json.Num({e})",
         "timestamp" => if said(self.shape(id), "timestampFormat") == Some("date-time") { "json.Str(aws.iso({e}))" } else { "aws.from_when({e})" },
         "blob" => "aws.from_blob({e})",
-        "list" => "json.Arr({e}.map(|x| {self.json_out(self.inner(id, "member").target, "x")}))",
+        "list" => "json.Arr({mapped(e, self.json_out(self.inner(id, "member").target, "x"))})",
         "map" => "json.Obj({e}.entries().map(|x| json.field(x.0, {self.json_out(self.inner(id, "value").target, "x.1")})))",
         "structure" | "union" => "w_{snake(short(id))}({e})",
         _ => e,
@@ -402,12 +403,23 @@ fn json_in(self: Gen, id: Str, e: Str) -> Str {
         "double" => "{e}.as_num() ?? 0.0",
         "timestamp" => "aws.when({e})",
         "blob" => "aws.blob({e})",
-        "list" => "({e}.as_list() ?? []).map(|x| {self.json_in(self.inner(id, "member").target, "x")})",
+        "list" => mapped("({e}.as_list() ?? [])", self.json_in(self.inner(id, "member").target, "x")),
         "map" => "map(aws.fields({e}).map(|x| (x.0, {self.json_in(self.inner(id, "value").target, "x.1")})))",
         "structure" | "union" => "r_{snake(short(id))}({e})",
         _ => e,
     }
     if self.hidden(id) { "secret.hide({r})" } else { r }
+}
+
+// `made`, written of an `x`, of each value in `e`: `e` itself where that
+// changes nothing, and the function by its name where it is only a call.
+fn mapped(e: Str, made: Str) -> Str {
+    if made == "x" {
+        return e
+    }
+    let f = made.slice(0, made.index_of("(") ?? 0)
+    let named = f != "" && f.bytes().all(|b| text.is_alpha(b) || text.is_digit(b) || b == 95 || b == 46)
+    if named && made == f + "(x)" { "{e}.map({f})" } else { "{e}.map(|x| {made})" }
 }
 
 // The value of a field, from the JSON `v`.
@@ -416,7 +428,7 @@ fn json_field(self: Gen, m: Member) -> Str {
     if self.many(m.target) || m.required {
         self.json_in(m.target, "(aws.at(v, {key}) ?? json.Null)")
     } else {
-        "aws.at(v, {key}).map(|x| {self.json_in(m.target, "x")})"
+        mapped("aws.at(v, {key})", self.json_in(m.target, "x"))
     }
 }
 
@@ -509,7 +521,7 @@ fn xml_out(self: Gen, id: Str, name: Str, e: Str, m: json.Value) -> Str {
         "union" => "aws.element({quote(name)}, w_{snake(short(id))}({e}))",
         "list" => {
             let item = self.inner(id, "member")
-            "aws.element({quote(name)}, {e}.map(|x| {self.xml_out(item.target, said(item.v, "xmlName") ?? "member", "x", item.v)}).join(\"\"))"
+            "aws.element({quote(name)}, {mapped(e, self.xml_out(item.target, said(item.v, "xmlName") ?? "member", "x", item.v))}.join(\"\"))"
         },
         "map" => panic("a map in XML: {id}"),
         _ => "aws.element({quote(name)}, aws.escape({self.text_out(id, e, m, false)}))",
@@ -520,7 +532,7 @@ fn xml_put(self: Gen, m: Member) -> Str {
     let e = "v.{snake(m.name)}"
     if self.sort(m.target) == "list" && has(m.v, "xmlFlattened") {
         let item = self.inner(m.target, "member")
-        "    o = o + {e}.map(|x| {self.xml_out(item.target, xml_name(m), "x", item.v)}).join(\"\")\n"
+        "    o = o + {mapped(e, self.xml_out(item.target, xml_name(m), "x", item.v))}.join(\"\")\n"
     } else if m.required {
         "    o = o + {self.xml_out(m.target, xml_name(m), e, m.v)}\n"
     } else if self.many(m.target) {
@@ -549,7 +561,7 @@ fn xml_in(self: Gen, id: Str, e: Str) -> Str {
         "structure" | "union" => "r_{snake(short(id))}({e})",
         "list" => {
             let item = self.inner(id, "member")
-            "{e}.all({quote(said(item.v, "xmlName") ?? "member")}).map(|x| {self.xml_in(item.target, "x")})"
+            mapped("{e}.all({quote(said(item.v, "xmlName") ?? "member")})", self.xml_in(item.target, "x"))
         },
         "map" => panic("a map in XML: {id}"),
         _ => self.text_in(id, "{e}.text"),
@@ -560,13 +572,13 @@ fn xml_field(self: Gen, m: Member) -> Str {
     let name = quote(xml_name(m))
     if has(m.v, "xmlAttribute") {
         let got = "v.attr({name})"
-        return if m.required { self.text_in(m.target, "({got} ?? \"\")") } else { "{got}.map(|x| {self.text_in(m.target, "x")})" }
+        return if m.required { self.text_in(m.target, "({got} ?? \"\")") } else { mapped(got, self.text_in(m.target, "x")) }
     }
     if self.sort(m.target) == "list" && has(m.v, "xmlFlattened") {
         let item = self.inner(m.target, "member")
-        return "v.all({name}).map(|x| {self.xml_in(item.target, "x")})"
+        return mapped("v.all({name})", self.xml_in(item.target, "x"))
     }
-    if m.required || self.many(m.target) { self.xml_in(m.target, "(v.child({name}) ?? xml.nothing())") } else { "v.child({name}).map(|x| {self.xml_in(m.target, "x")})" }
+    if m.required || self.many(m.target) { self.xml_in(m.target, "(v.child({name}) ?? xml.nothing())") } else { mapped("v.child({name})", self.xml_in(m.target, "x")) }
 }
 
 fn xml_reader(self: Gen, id: Str) -> Str {
@@ -794,7 +806,7 @@ fn pair_put(self: Gen, to: Str, key: Str, m: Member) -> Str {
     if self.sort(m.target) == "list" {
         let item = self.inner(m.target, "member")
         let one = self.text_out(item.target, "x", item.v, header)
-        return if header { "    if !{n}.is_empty() \{\n        h.push(({quote(key)}, {n}.map(|x| {one}).join(\",\")))\n    }\n" } else { "    for x in {n} \{\n        q.push(({quote(key)}, {one}))\n    }\n" }
+        return if header { "    if !{n}.is_empty() \{\n        h.push(({quote(key)}, {mapped(n, one)}.join(\",\")))\n    }\n" } else { "    for x in {n} \{\n        q.push(({quote(key)}, {one}))\n    }\n" }
     }
     if m.required { "    {to}.push(({quote(key)}, {self.text_out(m.target, n, m.v, header)}))\n" } else { "    if let Some(x) = {n} \{\n        {to}.push(({quote(key)}, {self.text_out(m.target, "x", m.v, header)}))\n    }\n" }
 }
@@ -851,6 +863,6 @@ fn header_in(self: Gen, h: Str, m: Member) -> Str {
     } else if m.required {
         self.text_in(m.target, "({got} ?? \"\")")
     } else {
-        "{got}.map(|x| {self.text_in(m.target, "x")})"
+        mapped(got, self.text_in(m.target, "x"))
     }
 }
