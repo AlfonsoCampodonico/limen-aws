@@ -1,0 +1,11 @@
+limen-aws is under the MIT license (LICENSE).
+
+The modules dynamodb.lmn, s3.lmn, secretsmanager.lmn, ses.lmn, sqs.lmn and
+sts.lmn are written by gen.lmn from the API models that AWS publishes at
+https://github.com/aws/api-models-aws, and the comments in them are from
+there, shortened. Those models are under the Apache License, Version 2.0
+(LICENSES/Apache-2.0.txt), with this notice:
+
+    Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+
+This project is not affiliated with Amazon.

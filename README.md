@@ -2,6 +2,39 @@
 
 The AWS SDK for [Limen](https://limen-lang.org).
 
+[![ci](https://github.com/AlfonsoCampodonico/limen-aws/actions/workflows/ci.yml/badge.svg)](https://github.com/AlfonsoCampodonico/limen-aws/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
+It has S3, SQS, SES, DynamoDB, Secrets Manager and STS. It is young: it was
+tried with MinIO and moto, which stand in for AWS, and not yet with AWS itself.
+
+## Start
+
+You need [Limen](https://limen-lang.org) 0.9.19 or later:
+
+```
+curl -fsSL https://limen-lang.org/install | sh
+```
+
+Make a folder with two files. `limen.toml` says what the program is made of
+and what it may reach:
+
+```toml
+[package]
+name = "files"
+
+[dependencies]
+aws = { git = "https://github.com/AlfonsoCampodonico/limen-aws.git", commit = "COMMIT", caps = ["net", "fs", "env", "clock", "rand"] }
+
+[grants]
+net = ["my-files.s3.eu-west-1.amazonaws.com:443"]
+env = ["AWS_REGION", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN"]
+```
+
+For `COMMIT` take the newest [commit](https://github.com/AlfonsoCampodonico/limen-aws/commits/main),
+all 40 characters of it. `my-files` is the name of your bucket, here and in
+`main.lmn`:
+
 ```
 use aws
 use aws/s3
@@ -18,19 +51,37 @@ fn main(root: Root) -> Result[(), dyn Error] {
 }
 ```
 
-```
-[dependencies]
-aws = { git = "https://github.com/AlfonsoCampodonico/limen-aws.git", commit = "...", caps = ["net", "fs", "env", "clock", "rand"] }
+Then, with keys that may read and write that bucket:
 
+```
+export AWS_REGION=eu-west-1 AWS_ACCESS_KEY_ID=... AWS_SECRET_ACCESS_KEY=...
+limen run main.lmn
+```
+
+It prints `not there`, and `a.txt` is in the bucket. (Keys that may not list
+the bucket get `AccessDenied` for a file that is not there.)
+
+A program reaches only the hosts it is granted, whatever its keys would let it
+do.
+
+### Without an account
+
+[MinIO](https://min.io) speaks the protocol of S3. With one on your machine
+that has the bucket `my-files`, put `"127.0.0.1:9000"` in `net` and
+`"AWS_ENDPOINT_URL"` in `env`, and set `AWS_ENDPOINT_URL=http://127.0.0.1:9000`
+beside MinIO's own keys.
+
+### On EKS
+
+A role needs no keys in the program. For one that comes with the service
+account (IRSA), the grants are:
+
+```toml
 [grants]
 net = ["my-files.s3.eu-west-1.amazonaws.com:443", "sts.eu-west-1.amazonaws.com:443"]
 env = ["AWS_REGION", "AWS_ROLE_ARN", "AWS_WEB_IDENTITY_TOKEN_FILE"]
 fs = "/var/run/secrets/eks.amazonaws.com/serviceaccount:ro"
 ```
-
-A program reaches only the hosts it is granted, whatever the role would let it do.
-
-It needs Limen 0.9.19 or later.
 
 ## Services
 
@@ -63,3 +114,9 @@ A function gives an `aws.Failure`: `aws.Refused` when the service answered, with
 ## Tests
 
 `limen test aws.lmn` holds the signatures to those of Amazon's own library. `servers.lmn` runs the services against MinIO and moto; the top of it says how.
+
+## License
+
+MIT: see [LICENSE](LICENSE). The modules of the services are written from the
+API models of AWS, comments included, which are under the Apache License 2.0:
+see [NOTICE](NOTICE). This project is not affiliated with Amazon.
