@@ -292,14 +292,15 @@ pub fn send(self: Client, c: Call) -> Result[http.Response, Failure] {
                 }
                 e
             },
-            Err(Failed(m)) => {
+            Err(Denied(m)) => { return Err(Denied(m)) },
+            Err(e) => {
+                let m = e.message()
                 let e = Failed("{what}: {m}")
                 if m.starts_with("timed out") {
                     return Err(e)
                 }
                 e
             },
-            Err(e) => { return Err(e) },
         }
         if n >= self.tries {
             return Err(end)
