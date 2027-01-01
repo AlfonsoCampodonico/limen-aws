@@ -23,17 +23,13 @@ and what it may reach:
 [package]
 name = "files"
 
-[dependencies]
-aws = { git = "https://github.com/AlfonsoCampodonico/limen-aws.git", commit = "COMMIT", caps = ["net", "fs", "env", "clock", "rand"] }
-
 [grants]
 net = ["my-files.s3.eu-west-1.amazonaws.com:443"]
 env = ["AWS_REGION", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN"]
 ```
 
-For `COMMIT` take the newest [commit](https://github.com/AlfonsoCampodonico/limen-aws/commits/main),
-all 40 characters of it. `my-files` is the name of your bucket, here and in
-`main.lmn`:
+`limen add aws`, in that folder, writes the SDK under `[dependencies]` there.
+`my-files` is the name of your bucket, here and in `main.lmn`:
 
 ```
 use aws

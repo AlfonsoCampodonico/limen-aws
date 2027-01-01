@@ -9,7 +9,7 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 env:
-  LIMEN_VERSION: 0.9.24
+  LIMEN_VERSION: 0.9.32
 jobs:
   check:
     strategy:
